@@ -1,67 +1,85 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Activity, Crosshair, Gauge, Pause, Play, Ruler, Scan, Spline } from 'lucide-react'
-import { ARM, ARM_REGIONS } from '../data/projectData'
+import { Cable, Crosshair, Pause, Play, RotateCcw, Ruler, Scan, Spline } from 'lucide-react'
+import { ARM, ARM_REGIONS, MAX_TIP_ROTATION } from '../data/projectData'
 import { Panel, Section, SpecRow, StatusBadge } from './ui/Blueprint'
 
 /* ---------------------------------------------------------------
    GEOMETRY
-   Constant-curvature model: the total bend θ is shared equally by
-   N segments. SVG y-axis points down, so +θ (bend "up") subtracts y.
+   15 segments in a chain. Every joint (including the one at the base)
+   bends by the same angle φ, limited to ±25°, so the tip rotates N·φ.
+   Segments taper toward the tip, so a full curl forms a spiral.
+   SVG y points down, so +φ (curl "up") subtracts y.
    --------------------------------------------------------------- */
-const VIEW_W = 860
-const VIEW_H = 440
-const BASE = { x: 170, y: 220 }
-const PX_PER_MM = 2.2
 const N = ARM.segments
-const ARM_PX = ARM.lengthMm * PX_PER_MM
-const SEG_PX = ARM_PX / N
-const W_BASE = 54 // px width at root
-const W_TIP = 16 // px width at tip
+const MAX = ARM.maxSegAngle
+const VIEW_W = 680
+const VIEW_H = 560
+const BASE = { x: 210, y: 280 }
+const ARM_PX = 370 // neutral length on screen
+const PX_PER_MM = ARM_PX / ARM.lengthMm
+const Q = ARM.lengthTaper
+const SEG_LEN = Array.from({ length: N }, (_, k) => ((ARM_PX * (1 - Q)) / (1 - Q ** N)) * Q ** k)
+const W0 = 40 // px width at the base
+const GAP = 1.6 // px gap between segments
+const MOUNT_W = 70
+const MOUNT_LEFT = BASE.x - MOUNT_W
+const TAIL = 60 // px of string outside the mount at neutral
+
 const rad = (d) => (d * Math.PI) / 180
+const widthAt = (i) => W0 * Q ** (i * 0.7) // width tapers more gently than length
+const dirOf = (h) => ({ x: Math.cos(h), y: -Math.sin(h) })
+const normalOf = (h) => ({ x: -Math.sin(h), y: -Math.cos(h) }) // points to the "upper" side
+const add = (p, v, s = 1) => ({ x: p.x + v.x * s, y: p.y + v.y * s })
+const polyStr = (pts) => pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')
 
-const widthAt = (i) => W_BASE + (W_TIP - W_BASE) * (i / N)
-const normalAt = (h) => ({ x: -Math.sin(h), y: -Math.cos(h) }) // dorsal (upper) side
+// distance from the centreline to the string guide at joint i (mm)
+const stringOffsetMm = (i) =>
+  ARM.stringOffsetBaseMm + (ARM.stringOffsetTipMm - ARM.stringOffsetBaseMm) * (i / (N - 1))
+const SUM_OFFSET_MM = Array.from({ length: N }, (_, i) => stringOffsetMm(i)).reduce((a, b) => a + b, 0)
 
-function armGeometry(thetaDeg) {
-  const phi = rad(thetaDeg) / N
+/** String pull (mm) needed to bend every joint by φ: each joint shortens that side by r·φ. */
+const stringPullMm = (phiDeg) => SUM_OFFSET_MM * Math.abs(rad(phiDeg))
+
+function armGeometry(phiDeg) {
+  const phi = rad(phiDeg)
   const joints = [{ ...BASE }]
+  const segments = []
   for (let k = 0; k < N; k++) {
-    const h = (k + 0.5) * phi
-    const p = joints[k]
-    joints.push({ x: p.x + Math.cos(h) * SEG_PX, y: p.y - Math.sin(h) * SEG_PX })
+    const h = (k + 1) * phi
+    const d = dirOf(h)
+    const n = normalOf(h)
+    const p0 = joints[k]
+    const p1 = add(p0, d, SEG_LEN[k])
+    joints.push(p1)
+    const s = add(p0, d, GAP)
+    const e = add(p1, d, -GAP)
+    const ws = widthAt(k) / 2
+    const we = widthAt(k + 1) / 2
+    segments.push({
+      k,
+      h,
+      n,
+      w: ws + we,
+      mid: add(p0, d, SEG_LEN[k] / 2),
+      pts: [add(s, n, ws), add(e, n, we), add(e, n, -we), add(s, n, -ws)],
+      // string guide holes at 25% and 75% of the segment, one on each side
+      guides: [0.25, 0.75].map((f) => {
+        const c = add(p0, d, SEG_LEN[k] * f)
+        const off = (widthAt(k + f) / 2) * 0.62
+        return { up: add(c, n, off), low: add(c, n, -off) }
+      }),
+    })
   }
-  const edge = (i, side) => {
-    const n = normalAt(i * phi)
-    const w = (widthAt(i) / 2) * side
-    return { x: joints[i].x + n.x * w, y: joints[i].y + n.y * w }
-  }
-  const segments = Array.from({ length: N }, (_, k) => {
-    const pts = [edge(k, 1), edge(k + 1, 1), edge(k + 1, -1), edge(k, -1)]
-    const h = (k + 0.5) * phi
-    const mid = { x: (joints[k].x + joints[k + 1].x) / 2, y: (joints[k].y + joints[k + 1].y) / 2 }
-    return { k, pts, h, mid, w: (widthAt(k) + widthAt(k + 1)) / 2 }
-  })
-  return { joints, segments, tip: joints[N], phi }
-}
-
-/** Analytic tip position (mm) for a constant-curvature arc of length L. */
-function tipKinematics(thetaDeg) {
-  const L = ARM.lengthMm
-  const th = rad(thetaDeg)
-  if (Math.abs(th) < 1e-6) return { x: L, y: 0, disp: 0 }
-  const x = (L * Math.sin(th)) / th
-  const y = (L * (1 - Math.cos(th))) / th
-  return { x, y, disp: Math.hypot(L - x, y) }
+  return { joints, segments, tip: joints[N] }
 }
 
 const regionOfSegment = (k) => Object.values(ARM_REGIONS).find((r) => r.segments.includes(k))?.key
-const polyStr = (pts) => pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')
 
 /* ---------------------------------------------------------------
    ANIMATION HOOK — eases the displayed angle toward the target and
    optionally runs a sinusoidal sweep between the limits.
    --------------------------------------------------------------- */
-function useArmAngle() {
+function useSegmentAngle() {
   const [target, setTargetState] = useState(0)
   const [angle, setAngle] = useState(0)
   const [sweeping, setSweeping] = useState(false)
@@ -76,11 +94,11 @@ function useArmAngle() {
       last = now
       const s = sweepRef.current
       if (s.on) {
-        const t = (targetRef.current = ARM.maxAngle * Math.sin(((now - s.t0) / 1000) * 1.1))
+        const t = (targetRef.current = MAX * Math.sin(((now - s.t0) / 1000) * 0.8))
         setTargetState(Math.round(t * 2) / 2)
       }
-      // time-based exponential easing (τ ≈ 90 ms), independent of frame rate
-      const k = 1 - Math.exp(-dt / 90)
+      // time-based exponential easing (τ ≈ 120 ms), independent of frame rate
+      const k = 1 - Math.exp(-dt / 120)
       setAngle((a) => {
         const d = targetRef.current - a
         return Math.abs(d) < 0.02 ? targetRef.current : a + d * k
@@ -94,7 +112,7 @@ function useArmAngle() {
   const setTarget = (v) => {
     sweepRef.current.on = false
     setSweeping(false)
-    const clamped = Math.max(-ARM.maxAngle, Math.min(ARM.maxAngle, v))
+    const clamped = Math.max(-MAX, Math.min(MAX, v))
     targetRef.current = clamped
     setTargetState(clamped)
   }
@@ -103,7 +121,7 @@ function useArmAngle() {
     const on = !sweepRef.current.on
     if (on) {
       // start the sine wave at the current target so there is no jump
-      const phase = Math.asin(targetRef.current / ARM.maxAngle) / 1.1
+      const phase = Math.asin(targetRef.current / MAX) / 0.8
       sweepRef.current = { on: true, t0: performance.now() - phase * 1000 }
     } else {
       sweepRef.current.on = false
@@ -117,38 +135,54 @@ function useArmAngle() {
 /* ---------------------------------------------------------------
    SVG SCHEMATIC
    --------------------------------------------------------------- */
+const UPPER = '#1fb39a'
+const LOWER = '#d0852a'
+const MONO = 'JetBrains Mono, monospace'
+
 function ArmSchematic({ angle, selected, onSelect }) {
   const geo = armGeometry(angle)
-  const inflateA = Math.max(0, -angle) / ARM.maxAngle // dorsal → bends down
-  const inflateB = Math.max(0, angle) / ARM.maxAngle // ventral → bends up
+  const pullPx = stringPullMm(angle) * PX_PER_MM
+  const upperPulled = angle > 0.05
+  const lowerPulled = angle < -0.05
 
-  // static construction geometry (envelope at ±max)
+  // static construction geometry (envelope at ±25° per joint)
   const envelope = useMemo(() => {
-    const up = armGeometry(ARM.maxAngle).joints
-    const down = armGeometry(-ARM.maxAngle).joints
     const tipPath = []
-    for (let a = -ARM.maxAngle; a <= ARM.maxAngle; a += 1) tipPath.push(armGeometry(a).tip)
-    return { up, down, tipPath }
+    for (let a = -MAX; a <= MAX; a += 0.5) tipPath.push(armGeometry(a).tip)
+    return { up: armGeometry(MAX).joints, down: armGeometry(-MAX).joints, tipPath }
   }, [])
 
   const neutralTip = { x: BASE.x + ARM_PX, y: BASE.y }
   const tip = geo.tip
-  const th = rad(angle)
-  const arcR = 46
-  const disp = tipKinematics(angle).disp
+  const dispMm = Math.hypot(tip.x - neutralTip.x, tip.y - neutralTip.y) / PX_PER_MM
 
-  const callouts = [
-    { key: 'base', joint: 1, label: 'BASE MOUNT' },
-    { key: 'mid', joint: 5, label: 'HYDROSTAT CHAMBERS' },
-    { key: 'tip', joint: 9, label: 'DISTAL TIP' },
-  ].map((c) => {
-    const h = c.joint * geo.phi
-    const n = normalAt(h)
-    const j = geo.joints[c.joint]
-    const off = widthAt(c.joint) / 2
-    const a = { x: j.x + n.x * off, y: j.y + n.y * off }
-    const b = { x: a.x, y: 46 } // callouts share one fixed row above the envelope
-    return { ...c, a, b, tag: ARM_REGIONS[c.key].tag }
+  // strings: mount exit → each segment's guides → tied off at the top segment
+  const last = geo.segments[N - 1]
+  const anchor = (side) => add(add(geo.joints[N], dirOf(last.h), -GAP - 2), last.n, side * (widthAt(N) / 2) * 0.62)
+  const exitOff = (W0 / 2) * 0.62
+  const stringPath = (side, tailPx) => [
+    { x: MOUNT_LEFT - tailPx, y: BASE.y - side * exitOff },
+    { x: BASE.x, y: BASE.y - side * exitOff },
+    ...geo.segments.flatMap((s) => s.guides.map((g) => (side > 0 ? g.up : g.low))),
+    anchor(side),
+  ]
+  const strings = [
+    { side: 1, color: UPPER, pulled: upperPulled, tail: TAIL + (upperPulled ? pullPx : -pullPx), label: 'UPPER' },
+    { side: -1, color: LOWER, pulled: lowerPulled, tail: TAIL + (lowerPulled ? pullPx : -pullPx), label: 'LOWER' },
+  ]
+
+  // region tags sit on the outside (convex side) of the curl
+  const convex = angle > 0.05 ? -1 : 1
+  const tags = Object.values(ARM_REGIONS).map((r) => {
+    const s = geo.segments[r.segments[Math.floor(r.segments.length / 2)]]
+    const off = s.w / 2
+    return {
+      key: r.key,
+      tag: r.tag,
+      a: add(s.mid, s.n, convex * (off + 2)),
+      b: add(s.mid, s.n, convex * (off + 22)),
+      c: add(s.mid, s.n, convex * (off + 32)),
+    }
   })
 
   const regionProps = (key) => ({
@@ -160,16 +194,16 @@ function ArmSchematic({ angle, selected, onSelect }) {
     onKeyDown: (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect(key)),
     className: 'cursor-pointer outline-none group',
   })
-
-  const segFill = (key) => (selected === key ? 'rgb(100 255 218 / 0.16)' : 'rgb(13 33 65 / 0.92)')
+  const segFill = (key) => (selected === key ? 'rgb(100 255 218 / 0.16)' : 'rgb(13 33 65 / 0.95)')
   const segStroke = (key) => (selected === key ? '#64ffda' : 'rgb(100 255 218 / 0.55)')
+  const total = angle * N
 
   return (
     <svg
       viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
       className="h-auto w-full select-none"
       role="group"
-      aria-label={`Soft robotic arm schematic bent to ${angle.toFixed(1)} degrees`}
+      aria-label={`String-driven arm schematic: each of ${N} segments bent ${angle.toFixed(1)} degrees, tip rotated ${total.toFixed(0)} degrees`}
     >
       <defs>
         <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -189,15 +223,10 @@ function ArmSchematic({ angle, selected, onSelect }) {
 
       {/* --- construction lines --- */}
       <g stroke="rgb(143 163 196 / 0.35)" strokeWidth="1" fill="none">
-        <line x1={BASE.x - 120} y1={BASE.y} x2={VIEW_W - 20} y2={BASE.y} strokeDasharray="14 4 2 4" />
+        <line x1={MOUNT_LEFT - 20} y1={BASE.y} x2={VIEW_W - 20} y2={BASE.y} strokeDasharray="14 4 2 4" />
         <polyline points={polyStr(envelope.up)} strokeDasharray="3 5" />
         <polyline points={polyStr(envelope.down)} strokeDasharray="3 5" />
-        <polyline points={polyStr(envelope.tipPath)} stroke="rgb(0 240 255 / 0.4)" strokeDasharray="2 4" />
-      </g>
-      <g fontFamily="JetBrains Mono, monospace" fontSize="10" fill="rgb(143 163 196 / 0.9)">
-        <text x={envelope.up[N].x - 6} y={envelope.up[N].y - 16} textAnchor="end">+{ARM.maxAngle}° LIMIT</text>
-        <text x={envelope.down[N].x - 6} y={envelope.down[N].y + 24} textAnchor="end">−{ARM.maxAngle}° LIMIT</text>
-        <text x={14} y={BASE.y - 6}>℄ AXIS</text>
+        <polyline points={polyStr(envelope.tipPath)} stroke="rgb(0 240 255 / 0.35)" strokeDasharray="2 4" />
       </g>
 
       {/* neutral tip reference crosshair */}
@@ -207,137 +236,100 @@ function ArmSchematic({ angle, selected, onSelect }) {
         <circle cx={neutralTip.x} cy={neutralTip.y} r="4" fill="none" />
       </g>
 
-      {/* --- BASE MOUNT (fixed) + segments, grouped by anatomy region --- */}
+      {/* --- segments, grouped by anatomy region --- */}
       {Object.keys(ARM_REGIONS).map((key) => (
         <g key={key} {...regionProps(key)}>
           {key === 'base' && (
             <g>
-              <rect x={BASE.x - 74} y={BASE.y - 62} width="74" height="124" fill={segFill(key)} stroke={segStroke(key)} />
-              <rect x={BASE.x - 74} y={BASE.y - 62} width="74" height="124" fill="url(#hatch)" />
-              <rect x={BASE.x - 92} y={BASE.y - 80} width="18" height="160" fill="rgb(10 25 47)" stroke={segStroke(key)} />
-              {[-56, 56].map((dy) => (
-                <circle key={dy} cx={BASE.x - 83} cy={BASE.y + dy} r="4" fill="none" stroke={segStroke(key)} />
+              <rect x={MOUNT_LEFT} y={BASE.y - 44} width={MOUNT_W - GAP} height="88" fill={segFill(key)} stroke={segStroke(key)} />
+              <rect x={MOUNT_LEFT} y={BASE.y - 44} width={MOUNT_W - GAP} height="88" fill="url(#hatch)" />
+              {[-32, 32].map((dy) => (
+                <circle key={dy} cx={MOUNT_LEFT + 14} cy={BASE.y + dy} r="3.5" fill="none" stroke={segStroke(key)} />
               ))}
-              {/* supply lines */}
-              <path d={`M${BASE.x - 92},${BASE.y - 30} h-40`} stroke="#d0852a" strokeOpacity={0.35 + inflateA * 0.65} strokeWidth="2" />
-              <path d={`M${BASE.x - 92},${BASE.y + 30} h-40`} stroke="#1fb39a" strokeOpacity={0.35 + inflateB * 0.65} strokeWidth="2" />
-              <text x={BASE.x - 160} y={BASE.y - 36} fontSize="9" fontFamily="JetBrains Mono" fill="rgb(143 163 196)">CH-A</text>
-              <text x={BASE.x - 160} y={BASE.y + 44} fontSize="9" fontFamily="JetBrains Mono" fill="rgb(143 163 196)">CH-B</text>
             </g>
           )}
-
           {geo.segments
             .filter((s) => regionOfSegment(s.k) === key)
-            .map((s) => {
-              const n = normalAt(s.h)
-              const off = s.w * 0.24
-              const cw = SEG_PX * 0.62
-              const baseH = s.w * 0.22
-              const deg = (-s.h * 180) / Math.PI
-              const chambers = [
-                { side: 1, inflate: inflateA, color: '#d0852a' },
-                { side: -1, inflate: inflateB, color: '#1fb39a' },
-              ]
-              return (
-                <g key={s.k}>
-                  <polygon
-                    points={polyStr(s.pts)}
-                    fill={segFill(key)}
-                    stroke={segStroke(key)}
-                    strokeWidth={selected === key ? 1.6 : 1}
-                    className="transition-[fill] duration-200 group-hover:fill-[rgb(100_255_218/0.10)]"
-                  />
-                  {chambers.map((c) => {
-                    const ch = baseH * (1 + 0.5 * c.inflate)
-                    const cx = s.mid.x + n.x * off * c.side
-                    const cy = s.mid.y + n.y * off * c.side
-                    return (
-                      <rect
-                        key={c.side}
-                        x={-cw / 2}
-                        y={-ch / 2}
-                        width={cw}
-                        height={ch}
-                        rx={ch / 2}
-                        transform={`translate(${cx.toFixed(2)} ${cy.toFixed(2)}) rotate(${deg.toFixed(2)})`}
-                        fill={c.color}
-                        fillOpacity={0.12 + 0.7 * c.inflate}
-                        stroke={c.color}
-                        strokeOpacity={0.5 + 0.5 * c.inflate}
-                        strokeWidth="1"
-                      />
-                    )
-                  })}
-                </g>
-              )
-            })}
-
-          {key === 'tip' && (
-            <circle cx={geo.tip.x} cy={geo.tip.y} r={W_TIP / 2} fill={segFill(key)} stroke={segStroke(key)} />
-          )}
+            .map((s) => (
+              <polygon
+                key={s.k}
+                points={polyStr(s.pts)}
+                fill={segFill(key)}
+                stroke={segStroke(key)}
+                strokeWidth={selected === key ? 1.6 : 1}
+                strokeLinejoin="round"
+                className="transition-[fill] duration-200 group-hover:fill-[rgb(100_255_218/0.10)]"
+              />
+            ))}
         </g>
       ))}
 
-      {/* strain-limiting spine / tendon channel */}
-      <polyline
-        points={polyStr(geo.joints)}
-        fill="none"
-        stroke="#e6f1ff"
-        strokeOpacity="0.55"
-        strokeWidth="1"
-        strokeDasharray="6 3"
-        pointerEvents="none"
-      />
-      {geo.joints.map((j, i) => (
-        <circle key={i} cx={j.x} cy={j.y} r="1.8" fill="#64ffda" pointerEvents="none" />
-      ))}
+      {/* --- strings --- */}
+      <g pointerEvents="none" fill="none">
+        {strings.map((st) => (
+          <polyline
+            key={st.side}
+            points={polyStr(stringPath(st.side, Math.max(12, st.tail)))}
+            stroke={st.color}
+            strokeWidth={st.pulled ? 2 : 1.2}
+            strokeOpacity={st.pulled ? 1 : 0.55}
+            strokeDasharray={st.pulled ? undefined : '4 3'}
+            strokeLinejoin="round"
+          />
+        ))}
+      </g>
+      {/* guide holes, joint pivots and top anchors */}
+      <g pointerEvents="none">
+        {geo.segments.flatMap((s) =>
+          s.guides.flatMap((g, i) => [
+            <circle key={`${s.k}u${i}`} cx={g.up.x} cy={g.up.y} r="1.6" fill="#0a192f" stroke={UPPER} strokeWidth="0.8" />,
+            <circle key={`${s.k}l${i}`} cx={g.low.x} cy={g.low.y} r="1.6" fill="#0a192f" stroke={LOWER} strokeWidth="0.8" />,
+          ]),
+        )}
+        {geo.joints.slice(0, N).map((j, i) => (
+          <circle key={i} cx={j.x} cy={j.y} r="1.8" fill="#64ffda" />
+        ))}
+        {[1, -1].map((side) => {
+          const p = anchor(side)
+          return <rect key={side} x={p.x - 2.5} y={p.y - 2.5} width="5" height="5" fill={side > 0 ? UPPER : LOWER} />
+        })}
+      </g>
 
-      {/* --- callouts --- */}
-      <g pointerEvents="none" fontFamily="JetBrains Mono, monospace">
-        {callouts.map((c) => {
-          const on = selected === c.key
-          const col = on ? '#64ffda' : 'rgb(143 163 196 / 0.9)'
+      {/* string tails + pull labels */}
+      <g fontFamily={MONO} fontSize="9.5" pointerEvents="none">
+        {strings.map((st) => {
+          const x = MOUNT_LEFT - Math.max(12, st.tail)
+          const y = BASE.y - st.side * exitOff
           return (
-            <g key={c.key}>
-              <line x1={c.a.x} y1={c.a.y} x2={c.b.x} y2={c.b.y + 11} stroke={col} strokeWidth="1" strokeDasharray={on ? undefined : '3 3'} />
-              <circle cx={c.a.x} cy={c.a.y} r="2.2" fill={col} />
-              <circle cx={c.b.x} cy={c.b.y} r="11" fill="#0a192f" stroke={col} />
-              <text x={c.b.x} y={c.b.y + 4} textAnchor="middle" fontSize="11" fill={col} fontWeight="600">
-                {c.tag}
-              </text>
-              <text x={c.b.x + 17} y={c.b.y + 3.5} fontSize="9.5" letterSpacing="1.2" fill={col}>
-                {c.label}
+            <g key={st.side}>
+              <circle cx={x} cy={y} r="4.5" fill="#0a192f" stroke={st.color} strokeWidth="1.4" />
+              <text x={Math.max(x, 40)} y={y - st.side * 16 + 3} textAnchor="middle" fill={st.pulled ? st.color : 'rgb(143 163 196)'} letterSpacing="1">
+                {st.label}
+                {st.pulled ? ' · PULL' : ''}
               </text>
             </g>
           )
         })}
       </g>
 
-      {/* --- bend angle annotation at tip --- */}
-      <g pointerEvents="none" stroke="#00f0ff" strokeWidth="1" fill="none">
-        <line x1={tip.x} y1={tip.y} x2={tip.x + 70} y2={tip.y} strokeDasharray="4 3" strokeOpacity="0.7" />
-        <line x1={tip.x} y1={tip.y} x2={tip.x + 70 * Math.cos(th)} y2={tip.y - 70 * Math.sin(th)} />
-        {Math.abs(angle) > 0.5 && (
-          <path
-            d={`M${tip.x + arcR},${tip.y} A${arcR},${arcR} 0 0 ${angle > 0 ? 0 : 1} ${tip.x + arcR * Math.cos(th)},${tip.y - arcR * Math.sin(th)}`}
-            markerEnd="url(#arrow)"
-          />
-        )}
+      {/* --- region tags --- */}
+      <g pointerEvents="none" fontFamily={MONO}>
+        {tags.map((t) => {
+          const col = selected === t.key ? '#64ffda' : 'rgb(143 163 196 / 0.9)'
+          return (
+            <g key={t.key}>
+              <line x1={t.a.x} y1={t.a.y} x2={t.b.x} y2={t.b.y} stroke={col} strokeWidth="1" />
+              <circle cx={t.c.x} cy={t.c.y} r="10" fill="#0a192f" stroke={col} />
+              <text x={t.c.x} y={t.c.y + 4} textAnchor="middle" fontSize="11" fontWeight="600" fill={col}>
+                {t.tag}
+              </text>
+            </g>
+          )
+        })}
       </g>
-      <text
-        x={tip.x + 78}
-        y={tip.y - 34 * Math.sin(th / 2) + 4}
-        fontFamily="JetBrains Mono, monospace"
-        fontSize="12"
-        fill="#00f0ff"
-        pointerEvents="none"
-      >
-        θ = {angle >= 0 ? '+' : '−'}
-        {Math.abs(angle).toFixed(1)}°
-      </text>
 
       {/* --- tip displacement dimension --- */}
-      {disp > 1.5 && (
+      {dispMm > 3 && (
         <g pointerEvents="none">
           <line
             x1={neutralTip.x}
@@ -346,38 +338,45 @@ function ArmSchematic({ angle, selected, onSelect }) {
             y2={tip.y}
             stroke="#00f0ff"
             strokeWidth="1"
+            strokeDasharray="5 3"
             markerStart="url(#arrow)"
             markerEnd="url(#arrow)"
           />
-          <text
-            x={(neutralTip.x + tip.x) / 2 + 10}
-            y={(neutralTip.y + tip.y) / 2 + 4}
-            textAnchor="start"
-            fontFamily="JetBrains Mono, monospace"
-            fontSize="10.5"
-            fill="#e6f1ff"
-          >
-            δ {disp.toFixed(1)} mm
+          <text x={(neutralTip.x + tip.x) / 2 + 10} y={(neutralTip.y + tip.y) / 2 + 4} fontFamily={MONO} fontSize="10.5" fill="#e6f1ff">
+            δ {dispMm.toFixed(0)} mm
           </text>
         </g>
       )}
-
-      {/* tip marker */}
       <g filter="url(#glow)" pointerEvents="none">
         <circle cx={tip.x} cy={tip.y} r="3.5" fill="#00f0ff" />
       </g>
 
-      {/* scale bar */}
-      <g transform={`translate(28 ${VIEW_H - 26})`} fontFamily="JetBrains Mono, monospace" fontSize="9" fill="rgb(143 163 196)">
-        <rect width={50 * PX_PER_MM / 2} height="5" fill="#64ffda" fillOpacity="0.8" />
-        <rect x={50 * PX_PER_MM / 2} width={50 * PX_PER_MM / 2} height="5" fill="none" stroke="#64ffda" strokeOpacity="0.8" />
-        <text y="-5">0</text>
-        <text x={50 * PX_PER_MM} y="-5" textAnchor="end">
+      {/* --- readout box --- */}
+      <g transform="translate(16 16)" fontFamily={MONO} pointerEvents="none">
+        <rect width="198" height="58" fill="#0a192f" fillOpacity="0.85" stroke="rgb(100 255 218 / 0.4)" />
+        <text x="12" y="23" fontSize="12" fill="#00f0ff">
+          φ = {angle >= 0 ? '+' : '−'}
+          {Math.abs(angle).toFixed(1)}° / joint
+        </text>
+        <text x="12" y="44" fontSize="12" fill="#e6f1ff">
+          Σθ = {total >= 0 ? '+' : '−'}
+          {Math.abs(total).toFixed(0)}° at tip
+        </text>
+      </g>
+
+      {/* legend + scale bar */}
+      <g transform={`translate(24 ${VIEW_H - 46})`} fontFamily={MONO} fontSize="9" fill="rgb(143 163 196)">
+        <line x1="0" y1="-3" x2="22" y2="-3" stroke="rgb(143 163 196 / 0.6)" strokeDasharray="3 5" />
+        <text x="30" y="0">±{MAX}° / JOINT ENVELOPE</text>
+        <rect y="18" width={25 * PX_PER_MM} height="5" fill="#64ffda" fillOpacity="0.8" />
+        <rect x={25 * PX_PER_MM} y="18" width={25 * PX_PER_MM} height="5" fill="none" stroke="#64ffda" strokeOpacity="0.8" />
+        <text y="13">0</text>
+        <text x={50 * PX_PER_MM} y="13" textAnchor="end">
           50 mm
         </text>
       </g>
-      <text x={VIEW_W - 20} y={VIEW_H - 18} textAnchor="end" fontFamily="JetBrains Mono, monospace" fontSize="9" fill="rgb(143 163 196 / 0.8)">
-        FIG 2.1 — CONSTANT-CURVATURE KINEMATIC MODEL · N={N} · L={ARM.lengthMm} mm
+      <text x={VIEW_W - 16} y={VIEW_H - 18} textAnchor="end" fontFamily={MONO} fontSize="9" fill="rgb(143 163 196 / 0.8)">
+        FIG 2.1 — {N}-SEGMENT STRING-DRIVEN MODEL · L={ARM.lengthMm} mm
       </text>
     </svg>
   )
@@ -408,8 +407,8 @@ function Readout({ icon: Ico, label, value, unit, sub, pct, color = '#64ffda' })
 
 function Inspector({ regionKey, angle }) {
   const r = ARM_REGIONS[regionKey]
-  const pA = Math.max(0, -angle) * ARM.kPaPerDeg
-  const pB = Math.max(0, angle) * ARM.kPaPerDeg
+  const first = r.segments[0]
+  const lastSeg = r.segments[r.segments.length - 1]
   return (
     <Panel label={`Inspector — Detail ${r.tag}`} className="p-5">
       <div className="mb-3 flex items-start justify-between gap-3">
@@ -425,27 +424,31 @@ function Inspector({ regionKey, angle }) {
         {r.specs.map(([k, v]) => (
           <SpecRow key={k} k={k} v={v} />
         ))}
-        <SpecRow k="Live CH-A / CH-B" v={`${pA.toFixed(1)} / ${pB.toFixed(1)} kPa`} />
+        <SpecRow k="Live bend in this region" v={`${(angle * r.segments.length).toFixed(1)}° (segments ${first + 1}–${lastSeg + 1})`} />
       </div>
     </Panel>
   )
 }
 
 export default function ArmSimulator() {
-  const { target, angle, sweeping, setTarget, toggleSweep } = useArmAngle()
+  const { target, angle, sweeping, setTarget, toggleSweep } = useSegmentAngle()
   const [selected, setSelected] = useState('mid')
 
-  const kin = tipKinematics(angle)
-  const activeChamber = angle > 0.05 ? 'CH-B (ventral)' : angle < -0.05 ? 'CH-A (dorsal)' : 'Both vented'
-  const dP = Math.abs(angle) * ARM.kPaPerDeg
-  const dT = Math.abs(angle) * ARM.tendonNPerDeg
-  const kappa = rad(angle) / (ARM.lengthMm / 1000)
-  const pct = (Math.abs(angle) / ARM.maxAngle) * 100
+  const geo = armGeometry(angle)
+  const dx = (geo.tip.x - (BASE.x + ARM_PX)) / PX_PER_MM
+  const dy = (BASE.y - geo.tip.y) / PX_PER_MM
+  const disp = Math.hypot(dx, dy)
+  const total = angle * N
+  const pull = stringPullMm(angle)
+  const activeString = angle > 0.05 ? 'Upper string pulled' : angle < -0.05 ? 'Lower string pulled' : 'Both strings slack'
+  const pct = (Math.abs(angle) / MAX) * 100
+  const sgn = (v, d = 1) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(d)}`
+  const tSign = target > 0 ? '+' : target < 0 ? '−' : ''
 
   const presets = [
-    { v: -ARM.maxAngle, label: `−${ARM.maxAngle}°` },
+    { v: -MAX, label: `−${MAX}°` },
     { v: 0, label: '0° Neutral' },
-    { v: ARM.maxAngle, label: `+${ARM.maxAngle}°` },
+    { v: MAX, label: `+${MAX}°` },
   ]
 
   return (
@@ -454,7 +457,7 @@ export default function ArmSimulator() {
       code="02"
       kicker="Interactive · Real-time"
       title="Kinematic Arm Simulator"
-      intro="Drive the arm across its validated ±25° envelope. Telemetry is computed live from a constant-curvature model. Click any lettered region — or tab to it and press Enter — to inspect its internal anatomy."
+      intro={`Set the bend of each joint. Each of the ${N} segments can rotate up to ±${MAX}°, so together the tip can turn as far as ±${MAX_TIP_ROTATION}°. Pulling the upper string curls the arm up and pulling the lower string curls it down. Click any lettered region to inspect it.`}
     >
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
         <div className="space-y-6">
@@ -465,42 +468,39 @@ export default function ArmSimulator() {
             <ArmSchematic angle={angle} selected={selected} onSelect={setSelected} />
           </Panel>
 
-          <Panel label="Actuation Control" className="p-5">
+          <Panel label="String Control" className="p-5">
             <div className="grid items-center gap-5 lg:grid-cols-[1fr_auto]">
               <div>
                 <div className="mb-1 flex items-center justify-between font-mono text-xs">
                   <label htmlFor="bend" className="tracking-[0.18em] text-muted uppercase">
-                    Bend Command
+                    Bend per Joint
                   </label>
                   <span className="text-neon tabular-nums">
-                    {target > 0 ? '+' : target < 0 ? '−' : ''}
-                    {Math.abs(target).toFixed(1)}°
+                    {tSign}
+                    {Math.abs(target).toFixed(1)}° × {N} = {tSign}
+                    {Math.abs(target * N).toFixed(0)}°
                   </span>
                 </div>
                 <input
                   id="bend"
                   type="range"
-                  min={-ARM.maxAngle}
-                  max={ARM.maxAngle}
+                  min={-MAX}
+                  max={MAX}
                   step={0.5}
                   value={target}
                   onChange={(e) => setTarget(parseFloat(e.target.value))}
                   className="bp-range"
-                  aria-valuetext={`${target} degrees`}
+                  aria-valuetext={`${target} degrees per joint`}
                 />
                 <div className="flex justify-between font-mono text-[10px] text-muted">
-                  <span>−25° · CH-A</span>
+                  <span>−25° · lower string</span>
                   <span>0°</span>
-                  <span>CH-B · +25°</span>
+                  <span>upper string · +25°</span>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 {presets.map((p) => (
-                  <button
-                    key={p.v}
-                    onClick={() => setTarget(p.v)}
-                    className={!sweeping && target === p.v ? 'btn-bp-solid' : 'btn-bp'}
-                  >
+                  <button key={p.v} onClick={() => setTarget(p.v)} className={!sweeping && target === p.v ? 'btn-bp-solid' : 'btn-bp'}>
                     {p.label}
                   </button>
                 ))}
@@ -512,39 +512,31 @@ export default function ArmSimulator() {
           </Panel>
         </div>
 
-        <div className="space-y-6">
-          <Panel label="Live Telemetry" className="p-4">
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">
-              <Readout
-                icon={Spline}
-                label="Current Angle"
-                value={`${angle >= 0 ? '+' : '−'}${Math.abs(angle).toFixed(1)}`}
-                unit="deg"
-                sub={`${pct.toFixed(0)}% of ±${ARM.maxAngle}° envelope`}
-                pct={pct}
-              />
-              <Readout
-                icon={Gauge}
-                label="Chamber ΔP"
-                value={dP.toFixed(1)}
-                unit="kPa"
-                sub={activeChamber}
-                pct={(dP / (ARM.maxAngle * ARM.kPaPerDeg)) * 100}
-                color={angle >= 0 ? '#1fb39a' : '#d0852a'}
-              />
-              <Readout icon={Activity} label="Tendon ΔT" value={dT.toFixed(2)} unit="N" sub="Antagonist tendon trim" />
-              <Readout
-                icon={Ruler}
-                label="Tip Displacement"
-                value={kin.disp.toFixed(1)}
-                unit="mm"
-                sub={`Δx ${(kin.x - ARM.lengthMm).toFixed(1)} · Δy ${kin.y.toFixed(1)}`}
-              />
-              <Readout icon={Crosshair} label="Curvature κ" value={kappa.toFixed(2)} unit="1/m" sub="θ / L" />
-              <Readout icon={Scan} label="Inspecting" value={ARM_REGIONS[selected].tag} unit={ARM_REGIONS[selected].partNo} sub={ARM_REGIONS[selected].name} />
-            </div>
-          </Panel>
-        </div>
+        <Panel label="Live Telemetry" className="p-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">
+            <Readout icon={Spline} label="Joint Angle φ" value={sgn(angle)} unit="deg / joint" sub={`${pct.toFixed(0)}% of ±${MAX}° limit`} pct={pct} />
+            <Readout
+              icon={RotateCcw}
+              label="Tip Rotation Σθ"
+              value={sgn(total, 0)}
+              unit="deg"
+              sub={`${N} joints × φ`}
+              pct={(Math.abs(total) / MAX_TIP_ROTATION) * 100}
+            />
+            <Readout
+              icon={Cable}
+              label="String Pull"
+              value={pull.toFixed(1)}
+              unit="mm"
+              sub={activeString}
+              pct={(pull / stringPullMm(MAX)) * 100}
+              color={angle >= 0 ? UPPER : LOWER}
+            />
+            <Readout icon={Ruler} label="Tip Displacement" value={disp.toFixed(0)} unit="mm" sub={`Δx ${sgn(dx, 0)} · Δy ${sgn(dy, 0)}`} />
+            <Readout icon={Crosshair} label="Bending Joints" value={Math.abs(angle) > 0.05 ? N : 0} unit={`of ${N}`} sub="Strings pass every joint" />
+            <Readout icon={Scan} label="Inspecting" value={ARM_REGIONS[selected].tag} unit={ARM_REGIONS[selected].partNo} sub={ARM_REGIONS[selected].name} />
+          </div>
+        </Panel>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">

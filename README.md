@@ -1,6 +1,6 @@
 # engr1000-final-project
 
-Project website for our ENGR 1000 final design project: a **biomimetic soft robotic arm** inspired by the octopus muscular hydrostat. It bends both ways to a validated **±25°**.
+Project website for our ENGR 1000 final design project: a **biomimetic soft robotic arm** inspired by the octopus. It has 15 segments, each bending up to **±25°**, and is operated by hand with two strings that run along both sides to the top segment.
 
 Built with React + Vite, Tailwind CSS v4 and Lucide icons. It's styled like a blueprint / CAD drawing sheet.
 
@@ -26,8 +26,8 @@ src/
     ├── Header.jsx             # nav + hero + CAD title block           (01)
     ├── ArmSimulator.jsx       # interactive kinematic SVG simulator    (02)
     ├── Abstract.jsx           # executive summary                       (03)
-    ├── MechanicalDesign.jsx   # anatomy, section A–A, materials         (04)
-    ├── ControlSystems.jsx     # block diagram, hardware, firmware       (05)
+    ├── MechanicalDesign.jsx   # anatomy, joint detail, materials         (04)
+    ├── ControlSystems.jsx     # string routing + how the arm is operated (05)
     ├── TestingData.jsx        # spec cards, charts, media gallery       (06)
     ├── TeamDocs.jsx           # team, collapsible BOM, CAD, repo link   (07)
     ├── Footer.jsx
@@ -46,17 +46,13 @@ This project uses **Tailwind CSS v4**, which is configured in CSS instead of a `
 Everything shown on the site comes from `src/data/projectData.js`.
 
 - Values marked `// PLACEHOLDER` are representative numbers. **Replace them with measured results before presenting.**
-- **Test charts:** paste your logged data into `ANGLE_VS_PRESSURE`, `REPEATABILITY` and `STEP_RESPONSE`.
+- **Test charts:** paste your logged data into `ANGLE_VS_PULL`, `SEGMENT_ANGLES` and `REPEATABILITY`.
 - **Gallery:** put images or videos in `public/media/`, then add `src: '/media/file.jpg'` to the matching `GALLERY` entry.
 - **CAD downloads:** point each `CAD_FILES[].href` at a file in `public/cad/` or in the repo.
 - **Team / BOM:** edit `TEAM` and `BOM`. Totals are calculated automatically.
 
 ## Simulator model
 
-The arm uses a constant-curvature model. A bend θ is split equally across N segments. The tip position for an arc of length L is:
+Every one of the 15 joints bends by the same angle φ, limited to ±25°, so the tip rotates N × φ (up to ±375°). Segments get shorter toward the tip (`ARM.lengthTaper`), so a full curl draws as a spiral.
 
-```
-x = L·sin θ / θ        y = L·(1 − cos θ) / θ
-```
-
-Chamber ΔP and tendon ΔT are linear gains (`ARM.kPaPerDeg`, `ARM.tendonNPerDeg`). Calibrate them against your bench data.
+String pull is estimated as ΔL ≈ Σ rᵢ × φ, where rᵢ is the string's distance from the centreline at joint i (`ARM.stringOffsetBaseMm` → `ARM.stringOffsetTipMm`). Measure these on your arm and update them.

@@ -1,22 +1,7 @@
-import {
-  Activity,
-  Cable,
-  CircuitBoard,
-  Droplets,
-  Gauge,
-  Layers,
-  Microchip,
-  Move3d,
-  Repeat,
-  RotateCcw,
-  Spline,
-  Timer,
-  Waves,
-  Zap,
-} from 'lucide-react'
+import { Activity, Anchor, Box, Cable, Crosshair, Hand, Layers, Move3d, Repeat, RotateCcw, Spline } from 'lucide-react'
 
 /* Lets data files reference Lucide icons by name (string). */
-const ICONS = { Activity, Cable, CircuitBoard, Droplets, Gauge, Layers, Microchip, Move3d, Repeat, RotateCcw, Spline, Timer, Waves, Zap }
+const ICONS = { Activity, Anchor, Box, Cable, Crosshair, Hand, Layers, Move3d, Repeat, RotateCcw, Spline }
 
 export default function Icon({ name, ...props }) {
   const Cmp = ICONS[name] ?? Activity

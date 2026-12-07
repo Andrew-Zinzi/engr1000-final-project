@@ -4,13 +4,14 @@
 
    ⚠ Values marked `// PLACEHOLDER` are representative numbers so the
    layout renders. Replace them with your measured bench-test results
-   before presenting. Only the ±25° max bending angle is a confirmed spec.
+   before presenting. Confirmed specs: 15 segments, ±25° limit per
+   segment, two hand-pulled strings anchored at the top segment.
    ===================================================================== */
 
 export const PROJECT = {
   id: 'ENGR-1000-OCTOPUS',
   title: 'Biomimetic Soft Robotic Arm',
-  subtitle: 'A cephalopod-inspired muscular hydrostat actuator',
+  subtitle: 'A cephalopod-inspired, string-actuated segmented arm',
   status: 'PROTOTYPE V2.1 - ACTIVE',
   revision: 'REV C',
   course: 'ENGR 1000 — Final Design Project',
@@ -23,52 +24,54 @@ export const NAV_LINKS = [
   { id: 'simulator', label: 'Simulator', code: '02' },
   { id: 'abstract', label: 'Abstract', code: '03' },
   { id: 'mechanical', label: 'Mechanical', code: '04' },
-  { id: 'controls', label: 'Controls', code: '05' },
+  { id: 'controls', label: 'Operation', code: '05' },
   { id: 'testing', label: 'Testing', code: '06' },
   { id: 'team', label: 'Team & Docs', code: '07' },
 ]
 
 /* ------------------------- KINEMATIC MODEL ------------------------- */
 export const ARM = {
-  maxAngle: 25, // deg — validated bi-directional limit
-  lengthMm: 240, // PLACEHOLDER — active arm length
-  segments: 10, // number of drawn segments in the simulator
-  kPaPerDeg: 2.4, // PLACEHOLDER — chamber pressure gain (≈60 kPa at 25°)
-  tendonNPerDeg: 0.18, // PLACEHOLDER — antagonist tendon tension gain
+  segments: 15, // confirmed
+  maxSegAngle: 25, // deg — confirmed limit for EACH segment joint
+  lengthMm: 300, // PLACEHOLDER — total arm length, base to tip
+  lengthTaper: 0.9, // PLACEHOLDER — each segment is this fraction of the one before it
+  stringOffsetBaseMm: 9, // PLACEHOLDER — distance from centreline to string guide at the base
+  stringOffsetTipMm: 4, // PLACEHOLDER — same, at the top segment
 }
+export const MAX_TIP_ROTATION = ARM.segments * ARM.maxSegAngle // 375°
 
-/* Clickable anatomy regions in the simulator. `segments` = indices of drawn segments. */
+/* Clickable anatomy regions in the simulator. `segments` = 0-based indices (0 = base end). */
 export const ARM_REGIONS = {
   base: {
     key: 'base',
     tag: 'A',
     name: 'Base Mount',
     partNo: 'OCT-100',
-    segments: [0, 1],
-    material: 'PLA (rigid) + Dragon Skin 20 transition collar',
+    segments: [0, 1, 2],
+    material: 'PLA (rigid) mount', // PLACEHOLDER — confirm
     summary:
-      'Rigid 3D-printed mounting flange that anchors the soft body, routes the pneumatic/hydraulic supply lines and terminates the antagonist tendons. A stiffer silicone collar blends the rigid-to-soft transition to stop tearing at the root.',
+      'Rigid mounting block that holds the arm. Both strings exit through it toward the operator, so the base takes the reaction load while the strings are pulled.',
     specs: [
-      ['Interface', '4× M3 bolt pattern, Ø40 mm'],
-      ['Supply ports', '2× 4 mm barbed (Chamber A / B)'],
-      ['Tendon anchors', '2× PTFE-lined guide holes'],
-      ['Shore hardness', '20A collar'],
+      ['Segments', '1 – 3'],
+      ['String exits', '2 (one per side)'],
+      ['Joint limit', '±25° per segment'],
+      ['Role', 'Anchor + string exit'],
     ],
   },
   mid: {
     key: 'mid',
     tag: 'B',
-    name: 'Mid-Segment Hydrostat Chambers',
+    name: 'Mid-Segments',
     partNo: 'OCT-200',
-    segments: [2, 3, 4, 5, 6, 7],
-    material: 'Ecoflex 00-30 body, TPU 95A strain-limiting layer',
+    segments: [3, 4, 5, 6, 7, 8, 9, 10, 11],
+    material: 'Flexible printed segments', // PLACEHOLDER — confirm
     summary:
-      'The working section. Two antagonistic fluid chamber rows run along the dorsal (A) and ventral (B) faces. Like an octopus arm, the volume stays constant: pressurising one row elongates that face and bends the arm toward the opposite side, while the inextensible centre layer sets the neutral axis.',
+      'The working body. Each segment carries a guide hole on both sides, and both strings pass through every one. Pulling one string shortens that side, so every joint bends toward it — like the longitudinal muscles along an octopus arm.',
     specs: [
-      ['Chambers', '6 per side, in series'],
-      ['Wall thickness', '1.5 mm (PLACEHOLDER)'],
-      ['Working pressure', '0 – 60 kPa'],
-      ['Stiffening', 'Co-pressurisation of A + B'],
+      ['Segments', '4 – 12'],
+      ['Guides per segment', '2 (one each side)'],
+      ['Joint limit', '±25° per segment'],
+      ['Combined bend', 'Up to ±225°'],
     ],
   },
   tip: {
@@ -76,153 +79,134 @@ export const ARM_REGIONS = {
     tag: 'C',
     name: 'Distal Tip',
     partNo: 'OCT-300',
-    segments: [8, 9],
-    material: 'Ecoflex 00-30, tapered, micro-suction texture',
+    segments: [12, 13, 14],
+    material: 'Flexible printed segments', // PLACEHOLDER — confirm
     summary:
-      'Tapered, highly compliant end effector. The reduced cross-section concentrates curvature at the tip, and the textured underside gives passive grip on curved objects — echoing octopus sucker placement.',
+      'The smallest segments. Both strings run up to the top segment and are tied off there, so the pull from the operator is transmitted along the full length of the arm.',
     specs: [
-      ['Taper ratio', '3.2 : 1 (base Ø : tip Ø)'],
-      ['Tip mass', '≈ 6 g (PLACEHOLDER)'],
-      ['Sensors', 'Flex sensor terminus / IMU pad'],
-      ['Contact', 'Passive conformal grip'],
+      ['Segments', '13 – 15'],
+      ['String anchor', 'Top segment (15)'],
+      ['Joint limit', '±25° per segment'],
+      ['Tip rotation', `Up to ±${15 * 25}°`],
     ],
   },
 }
 
 /* -------------------------- MECHANICAL --------------------------- */
 export const MATERIALS = [
-  { name: 'Ecoflex 00-30', role: 'Main actuator body', shore: '00-30', elong: '900%', note: 'High stretch, low stiffness' },
-  { name: 'Dragon Skin 20', role: 'Base collar / transition', shore: '20A', elong: '620%', note: 'Tear-resistant root' },
-  { name: 'TPU 95A (FDM)', role: 'Strain-limiting spine', shore: '95A', elong: '≈ 50%', note: 'Inextensible neutral axis' },
-  { name: 'PLA', role: 'Base mount & casting molds', shore: '—', elong: '< 10%', note: 'Rigid, easy to print' },
+  // PLACEHOLDER — replace with the materials you actually used
+  { name: 'TPU 95A (FDM)', role: 'Arm segments', note: 'Tough, slightly flexible' },
+  { name: 'PLA', role: 'Base mount', note: 'Rigid, easy to print' },
+  { name: 'Braided line', role: 'Actuation strings (×2)', note: 'Low stretch, low friction' },
 ]
 
 export const ACTUATION_MODES = [
   {
-    title: 'Fluidic Chambers',
-    icon: 'Droplets',
-    body: 'Antagonistic chamber rows (A dorsal / B ventral) inflate to create differential elongation and smooth constant-curvature bending.',
-    stats: [['Medium', 'Air (water-ready)'], ['Range', '0 – 60 kPa']],
-  },
-  {
-    title: 'Antagonist Tendons',
+    title: 'Two Side Strings',
     icon: 'Cable',
-    body: 'Two braided-nylon tendons in PTFE sleeves mirror the longitudinal muscles, adding fast trim and holding pose when the supply is off.',
-    stats: [['Line', '0.5 mm braided'], ['Drive', 'Micro servo spool']],
+    body: 'One string runs along each side of the arm, through a guide on every segment, all the way to the top segment where it is tied off.',
+    stats: [['Strings', '2'], ['Anchor', 'Segment 15']],
   },
   {
-    title: 'Variable Stiffness',
+    title: '±25° Per-Segment Limit',
+    icon: 'Spline',
+    body: 'Every joint between segments can rotate at most 25° either way. The limit keeps any single joint from over-bending and spreads the curl along the arm.',
+    stats: [['Per joint', '±25°'], ['Joints', '15']],
+  },
+  {
+    title: 'Distributed Curl',
     icon: 'Layers',
-    body: 'Co-pressurising both chambers raises internal pressure without changing angle, stiffening the arm — the hydrostat trick octopuses use to form temporary “joints”.',
-    stats: [['Mode', 'Co-contraction'], ['Gain', '≈ 2× stiffness']],
+    body: 'Because the string passes every joint, pulling it bends all of them together. Fifteen joints at 25° each let the tip rotate up to 375° — a full curl, like an octopus arm wrapping an object.',
+    stats: [['Max tip rotation', '±375°'], ['Shape', 'Spiral curl']],
   },
 ]
 
-/* ----------------------------- CONTROLS ----------------------------- */
-export const HARDWARE = [
-  { name: 'ESP32-WROOM-32', role: 'Main controller', detail: '240 MHz dual-core, Wi-Fi telemetry, 12-bit ADC', icon: 'Microchip' },
-  { name: 'Arduino Nano', role: 'Prototype / bench I/O', detail: 'Early-revision controller and sensor test bed', icon: 'CircuitBoard' },
-  { name: 'Pressure Transducers', role: 'Chamber feedback', detail: '0 – 100 kPa analog, one per chamber row', icon: 'Gauge' },
-  { name: 'Flex Sensor 4.5″', role: 'Curvature feedback', detail: 'Resistive bend sensor along the spine', icon: 'Activity' },
-  { name: 'Diaphragm Pump + Solenoids', role: 'Actuation', detail: '12 V pump, 3/2-way valves for inflate / vent', icon: 'Waves' },
-  { name: 'MOSFET Driver Board', role: 'Power stage', detail: 'Logic-level PWM switching for pump and valves', icon: 'Zap' },
+/* ------------------------- OPERATION ------------------------- */
+export const OPERATION_STEPS = [
+  { n: '01', title: 'Pull one string', body: 'The operator pulls one string end by hand at the base.' },
+  { n: '02', title: 'That side shortens', body: 'The string path along that side gets shorter, closing every joint on that side.' },
+  { n: '03', title: 'Other string pays out', body: 'The opposite string is let out by the same amount so the arm can curl freely.' },
+  { n: '04', title: 'Joints hit their stops', body: 'Each joint bends until it reaches its ±25° limit. At full pull the arm is fully curled.' },
+  { n: '05', title: 'Reverse to bend back', body: 'Release, then pull the opposite string to curl the arm the other way.' },
 ]
 
-export const CONTROL_LOOP_CODE = `// Closed-loop bend control @ 100 Hz (ESP32)
-float setpoint = 0.0;          // deg, from UI / serial
-const float Kp = 1.8, Ki = 0.4, Kd = 0.05;
-
-void loop() {
-  float theta = readFlexAngle();        // sensor fusion: flex + IMU
-  float err   = setpoint - theta;
-  integ      += err * DT;
-  float u     = Kp*err + Ki*integ + Kd*(err - prevErr)/DT;
-  prevErr     = err;
-
-  // u > 0 → pressurise ventral (B), vent dorsal (A)
-  driveChamber(CH_B, constrain( u, 0, 60));  // kPa target
-  driveChamber(CH_A, constrain(-u, 0, 60));
-  delay(10);
-}`
+export const OPERATION_PARTS = [
+  { name: 'Upper / lower strings', role: 'Actuation', detail: 'Two strings, one along each side of the arm', icon: 'Cable' },
+  { name: 'Segment guide holes', role: 'Routing', detail: 'One per side on every segment, keeping the string at a fixed offset', icon: 'Crosshair' },
+  { name: 'Top-segment anchor', role: 'Termination', detail: 'Both strings are tied off at segment 15', icon: 'Anchor' },
+  { name: 'Joint stops', role: 'Limit', detail: 'Hard stops limit each joint to ±25°', icon: 'Spline' },
+  { name: 'Base mount', role: 'Reaction', detail: 'Holds the arm and lets both strings exit to the operator', icon: 'Box' },
+  { name: 'Operator', role: 'Input', detail: 'Pulls the strings by hand', icon: 'Hand' },
+]
 
 /* --------------------------- TEST DATA ----------------------------
-   PLACEHOLDER curves generated from a simple model. Replace the arrays
+   PLACEHOLDER numbers generated from a simple model. Replace the arrays
    with numbers from your test log (CSV → paste here).
    ------------------------------------------------------------------ */
 export const SPEC_CARDS = [
-  { label: 'Max Bending Angle', value: '±25', unit: '°', note: 'Bi-directional, validated', verified: true, icon: 'Spline' },
-  { label: 'Repeatability', value: '±0.7', unit: '°', note: 'Max deviation, 10 trials / direction', icon: 'Repeat' }, // PLACEHOLDER
-  { label: 'Response Time (t₉₀)', value: '0.30', unit: 's', note: '0 → 25° step input', icon: 'Timer' }, // PLACEHOLDER
-  { label: 'Actuation Pressure', value: '60', unit: 'kPa', note: 'At full deflection', icon: 'Gauge' }, // PLACEHOLDER
-  { label: 'Tip Displacement', value: '52', unit: 'mm', note: 'At ±25°, 240 mm arm', icon: 'Move3d' },
-  { label: 'Cycle Endurance', value: '500+', unit: 'cyc', note: 'No leaks observed', icon: 'RotateCcw' }, // PLACEHOLDER
+  { label: 'Joint Limit', value: '±25', unit: '° / seg', note: 'Every segment, both directions', verified: true, icon: 'Spline' },
+  { label: 'Segments', value: '15', unit: '', note: 'Strings run through all of them', verified: true, icon: 'Layers' },
+  { label: 'Max Tip Rotation', value: '±375', unit: '°', note: '15 × 25°, full curl', icon: 'RotateCcw' },
+  { label: 'Repeatability', value: '±0.7', unit: '° / seg', note: 'Max deviation, 10 trials / direction', icon: 'Repeat' }, // PLACEHOLDER
+  { label: 'String Pull', value: '42', unit: 'mm', note: 'To reach full curl', icon: 'Move3d' }, // PLACEHOLDER
+  { label: 'Operation', value: 'Hand', unit: '', note: 'Two strings, pulled manually', icon: 'Hand' },
 ]
 
-// Angle vs. differential pressure (loading / unloading → hysteresis)
-const pressures = Array.from({ length: 13 }, (_, i) => -60 + i * 10)
-export const ANGLE_VS_PRESSURE = {
-  loading: pressures.map((p) => ({ x: p, y: +(25 * Math.sin((p / 60) * (Math.PI / 2))).toFixed(1) })),
-  unloading: pressures.map((p) => ({
+// Average segment angle vs. string pull. +pull = upper string, −pull = lower string.
+const pulls = Array.from({ length: 13 }, (_, i) => -42 + i * 7)
+export const ANGLE_VS_PULL = {
+  pulling: pulls.map((p) => ({ x: p, y: +(25 * (p / 42)).toFixed(1) })),
+  releasing: pulls.map((p) => ({
     x: p,
-    y: +(25 * Math.sin((p / 60) * (Math.PI / 2)) + 1.6 * Math.cos((p / 60) * (Math.PI / 2)) * Math.sign(p || 1)).toFixed(1),
+    y: +(Math.max(-25, Math.min(25, 25 * (p / 42) + 2.2 * Math.sign(p) * Math.sin((Math.abs(p) / 42) * Math.PI)))).toFixed(1),
   })),
 }
 
-// Repeatability: measured tip angle over 10 trials each direction
+// Repeatability: measured average segment angle at full pull, 10 trials each direction
 export const REPEATABILITY = {
-  positive: [25.3, 24.6, 25.1, 24.9, 25.6, 24.4, 25.0, 25.2, 24.7, 25.1],
-  negative: [-24.8, -25.4, -24.5, -25.1, -25.7, -24.9, -25.2, -24.6, -25.0, -25.3],
+  positive: [25.0, 24.6, 24.9, 24.8, 25.0, 24.4, 24.9, 25.0, 24.7, 24.8],
+  negative: [-24.8, -25.0, -24.5, -24.9, -24.3, -24.9, -25.0, -24.6, -24.8, -24.7],
 }
 
-// Step response 0 → 25° (first-order + small overshoot model)
-export const STEP_RESPONSE = Array.from({ length: 41 }, (_, i) => {
-  const t = i * 0.05
-  const y = 25 * (1 - Math.exp(-t / 0.18) * Math.cos(4 * t))
-  return { x: +t.toFixed(2), y: +Math.max(0, y).toFixed(2) }
-})
+// Angle of each segment joint at full pull (segment 1 = base). Should never exceed ±25°.
+export const SEGMENT_ANGLES = {
+  upper: [24.6, 24.8, 25.0, 24.9, 25.0, 24.7, 24.9, 25.0, 24.8, 24.6, 24.9, 25.0, 24.7, 24.5, 24.8],
+  lower: [-24.4, -24.7, -24.9, -25.0, -24.8, -24.9, -25.0, -24.6, -24.8, -24.9, -24.7, -24.5, -24.8, -24.6, -24.3],
+}
 
 export const GALLERY = [
   // Add `src: '/media/your-photo.jpg'` (file in /public/media) and `type: 'image' | 'video'`
-  { fig: '6.4', caption: 'Bench test rig with protractor backplate', type: 'image' },
-  { fig: '6.5', caption: '+25° full deflection, Chamber B pressurised', type: 'image' },
-  { fig: '6.6', caption: '−25° full deflection, Chamber A pressurised', type: 'image' },
-  { fig: '6.7', caption: 'Sweep test −25° ↔ +25° (slow motion)', type: 'video' },
-  { fig: '6.8', caption: 'Silicone casting — 3-part PLA mold', type: 'image' },
-  { fig: '6.9', caption: 'Grasp demo: conformal wrap on cylinder', type: 'video' },
+  { fig: '6.4', caption: 'Test setup with protractor backplate', type: 'image' },
+  { fig: '6.5', caption: 'Full curl, upper string pulled', type: 'image' },
+  { fig: '6.6', caption: 'Full curl, lower string pulled', type: 'image' },
+  { fig: '6.7', caption: 'Curling back and forth by hand', type: 'video' },
+  { fig: '6.8', caption: 'Segment set and string routing', type: 'image' },
+  { fig: '6.9', caption: 'Grasp demo: arm wrapping a cylinder', type: 'video' },
 ]
 
 /* ------------------------ TEAM & DOCUMENTATION ------------------------ */
 export const TEAM = [
   // PLACEHOLDER — replace with real names / roles
   { name: 'Team Member 01', role: 'Project Lead / Systems Integration', discipline: 'Mechanical Engineering', initials: 'TM1' },
-  { name: 'Team Member 02', role: 'Soft Body Design & Casting', discipline: 'Biomedical Engineering', initials: 'TM2' },
-  { name: 'Team Member 03', role: 'Embedded Controls & Firmware', discipline: 'Electrical Engineering', initials: 'TM3' },
+  { name: 'Team Member 02', role: 'Segment Design & Fabrication', discipline: 'Biomedical Engineering', initials: 'TM2' },
+  { name: 'Team Member 03', role: 'String Routing & Actuation', discipline: 'Mechanical Engineering', initials: 'TM3' },
   { name: 'Team Member 04', role: 'Testing, Data & Documentation', discipline: 'Computer Engineering', initials: 'TM4' },
 ]
 
 export const BOM = [
   // PLACEHOLDER costs — update with your receipts
-  { item: 'Ecoflex 00-30 trial kit', part: 'SO-EF0030', qty: 1, unit: 34.99, category: 'Material' },
-  { item: 'Dragon Skin 20 trial kit', part: 'SO-DS20', qty: 1, unit: 39.99, category: 'Material' },
-  { item: 'TPU 95A filament (250 g)', part: 'FIL-TPU95', qty: 1, unit: 12.0, category: 'Material' },
-  { item: 'PLA filament (molds & mount)', part: 'FIL-PLA', qty: 1, unit: 18.0, category: 'Material' },
-  { item: 'ESP32-WROOM-32 dev board', part: 'ESP32-DEVKITC', qty: 1, unit: 9.95, category: 'Electronics' },
-  { item: 'Mini diaphragm air pump 12 V', part: 'PMP-12V-370', qty: 1, unit: 11.5, category: 'Pneumatics' },
-  { item: '3/2-way solenoid valve 12 V', part: 'VLV-0520', qty: 2, unit: 6.25, category: 'Pneumatics' },
-  { item: 'Analog pressure sensor 0–100 kPa', part: 'MPX5100DP', qty: 2, unit: 14.8, category: 'Sensors' },
-  { item: 'Flex sensor 4.5″', part: 'SEN-08606', qty: 1, unit: 12.95, category: 'Sensors' },
-  { item: 'Logic-level MOSFET driver board', part: 'IRLZ44N-4CH', qty: 1, unit: 7.99, category: 'Electronics' },
-  { item: 'Silicone tubing 4 mm ID (2 m)', part: 'TUB-4MM', qty: 1, unit: 5.49, category: 'Pneumatics' },
-  { item: 'Braided nylon line + PTFE sleeve', part: 'TND-05', qty: 1, unit: 6.0, category: 'Mechanical' },
-  { item: '12 V 2 A power supply', part: 'PSU-12V2A', qty: 1, unit: 8.99, category: 'Electronics' },
+  { item: 'TPU 95A filament (segments)', part: 'FIL-TPU95', qty: 1, unit: 24.0, category: 'Material' },
+  { item: 'PLA filament (base mount)', part: 'FIL-PLA', qty: 1, unit: 18.0, category: 'Material' },
+  { item: 'Braided line (strings)', part: 'STR-BRD', qty: 1, unit: 9.99, category: 'Actuation' },
+  { item: 'M3 screws & nuts (mount)', part: 'HW-M3', qty: 1, unit: 6.5, category: 'Hardware' },
 ]
 
 export const CAD_FILES = [
   // Point `href` at files in /public/cad or in your repo once they exist
   { name: 'Full Assembly', format: 'STEP', size: '—', href: `${PROJECT.repoUrl}/tree/main/cad` },
+  { name: 'Segment Set (×15)', format: 'STL', size: '—', href: `${PROJECT.repoUrl}/tree/main/cad` },
   { name: 'Base Mount OCT-100', format: 'STL', size: '—', href: `${PROJECT.repoUrl}/tree/main/cad` },
-  { name: '3-Part Casting Mold', format: 'STL', size: '—', href: `${PROJECT.repoUrl}/tree/main/cad` },
   { name: 'Fusion 360 Archive', format: 'F3D', size: '—', href: `${PROJECT.repoUrl}/tree/main/cad` },
-  { name: 'Wiring Schematic', format: 'PDF', size: '—', href: `${PROJECT.repoUrl}/tree/main/docs` },
-  { name: 'Firmware (ESP32)', format: 'INO', size: '—', href: `${PROJECT.repoUrl}/tree/main/firmware` },
+  { name: 'String Routing Drawing', format: 'PDF', size: '—', href: `${PROJECT.repoUrl}/tree/main/docs` },
+  { name: 'Assembly Guide', format: 'PDF', size: '—', href: `${PROJECT.repoUrl}/tree/main/docs` },
 ]
