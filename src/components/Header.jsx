@@ -93,8 +93,8 @@ function TitleBlock() {
     ['Course', 'ENGR 1000'],
     ['Term', PROJECT.term],
     ['Scale', '1 : 1'],
-    ['Max Bend', '±25°', '', true],
-    ['Actuation', 'Bi-directional'],
+    ['Joint Limit', '±25° / seg', '', true],
+    ['Actuation', 'Strings, by hand'],
     ['Sheet', '01 / 07'],
   ]
   return (
@@ -102,7 +102,7 @@ function TitleBlock() {
       <div className="border-b border-neon/20 p-5">
         <div className="label-mono mb-2 text-muted">Drawing Title</div>
         <div className="font-mono text-lg leading-snug text-ink">
-          SOFT ROBOTIC ARM — <span className="text-neon">CEPHALOPOD HYDROSTAT</span>
+          SOFT ROBOTIC ARM — <span className="text-neon">STRING-ACTUATED, 15 SEGMENTS</span>
         </div>
       </div>
       <div className="grid grid-cols-3">
@@ -139,9 +139,10 @@ export default function Header() {
             Robotic Arm<span className="text-neon">_</span>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-            An octopus-inspired <span className="text-ink">muscular hydrostat</span> actuator. Fluid-filled
-            antagonistic chambers and variable stiffness deliver smooth, bi-directional bending of{' '}
-            <span className="font-mono text-neon">±25°</span> with no rigid joints.
+            An octopus-inspired arm of <span className="text-ink">15 segments</span>, operated by hand with two
+            strings that run along both sides. Every segment bends up to{' '}
+            <span className="font-mono text-neon">±25°</span>, so the whole arm can curl up to{' '}
+            <span className="font-mono text-neon">±375°</span>.
           </p>
 
           <div className="mt-8 flex flex-wrap gap-3">
@@ -155,9 +156,9 @@ export default function Header() {
 
           <dl className="mt-12 grid max-w-xl grid-cols-3 border-t border-neon/20">
             {[
-              ['±25°', 'Max bend'],
-              ['2', 'Chamber rows'],
-              ['0', 'Rigid joints'],
+              ['±25°', 'Per segment'],
+              ['15', 'Segments'],
+              ['2', 'Strings'],
             ].map(([v, k]) => (
               <div key={k} className="border-r border-neon/15 pt-4 pr-4 last:border-r-0 [&:not(:first-child)]:pl-4">
                 <dt className="font-mono text-[10px] tracking-[0.2em] text-muted uppercase">{k}</dt>

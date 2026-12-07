@@ -1,5 +1,5 @@
 import { BadgeCheck, Camera, ChevronDown, Video } from 'lucide-react'
-import { ANGLE_VS_PRESSURE, GALLERY, REPEATABILITY, SPEC_CARDS, STEP_RESPONSE } from '../data/projectData'
+import { ANGLE_VS_PULL, GALLERY, REPEATABILITY, SEGMENT_ANGLES, SPEC_CARDS } from '../data/projectData'
 import Chart from './ui/Chart'
 import Icon from './ui/Icon'
 import { Panel, Section } from './ui/Blueprint'
@@ -60,13 +60,15 @@ function ChartPanel({ label, title, caption, children }) {
 }
 
 export default function TestingData() {
-  const { loading, unloading } = ANGLE_VS_PRESSURE
+  const { pulling, releasing } = ANGLE_VS_PULL
+  const maxPull = Math.max(...pulling.map((d) => d.x))
+  const pullTicks = [-maxPull, -maxPull / 2, 0, maxPull / 2, maxPull].map((v) => Math.round(v))
+  const segUp = SEGMENT_ANGLES.upper.map((y, i) => ({ x: i + 1, y }))
+  const segDown = SEGMENT_ANGLES.lower.map((y, i) => ({ x: i + 1, y }))
   const posErr = REPEATABILITY.positive.map((v, i) => ({ x: i + 1, y: +(v - 25).toFixed(2) }))
   const negErr = REPEATABILITY.negative.map((v, i) => ({ x: i + 1, y: +(v + 25).toFixed(2) }))
   const sdPos = std(REPEATABILITY.positive)
   const sdNeg = std(REPEATABILITY.negative)
-  const t90 = STEP_RESPONSE.find((d) => d.y >= 22.5)?.x
-  const peak = Math.max(...STEP_RESPONSE.map((d) => d.y))
 
   return (
     <Section
@@ -74,7 +76,7 @@ export default function TestingData() {
       code="06"
       kicker="Testing & Performance Data"
       title="Validated Performance"
-      intro="Bench tests were run on a protractor backplate with a camera tracking the tip marker. Hover any chart for exact values, or open its data table."
+      intro="Tests were run on a protractor backplate while pulling the strings by hand. Hover any chart for exact values, or open its data table."
     >
       {/* spec cards */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
@@ -102,22 +104,50 @@ export default function TestingData() {
       <div className="mt-10 grid gap-6 lg:grid-cols-2">
         <ChartPanel
           label="Fig 6.1"
-          title="Bending Angle vs. Differential Pressure"
-          caption="Full ±25° range reached at ±60 kPa. The gap between loading and unloading is silicone hysteresis."
+          title="Joint Angle vs. String Pull"
+          caption={`Average joint angle as one string is pulled (+) or the other (−). Every joint reaches its ±25° stop at about ${maxPull} mm of pull. The gap between pulling and releasing comes from string friction in the guides.`}
         >
           <Chart
-            ariaLabel="Line chart of bending angle versus differential pressure for loading and unloading, reaching plus and minus 25 degrees at plus and minus 60 kilopascals"
+            ariaLabel={`Line chart of average joint angle versus string pull, pulling and releasing, reaching plus and minus 25 degrees at plus and minus ${maxPull} millimetres`}
             series={[
-              { name: 'Loading', color: A, data: loading },
-              { name: 'Unloading', color: B, data: unloading, dash: '6 4' },
+              { name: 'Pulling', color: A, data: pulling },
+              { name: 'Releasing', color: B, data: releasing, dash: '6 4' },
             ]}
-            xDomain={[-60, 60]}
+            xDomain={[-maxPull, maxPull]}
             yDomain={[-30, 30]}
-            xTicks={[-60, -40, -20, 0, 20, 40, 60]}
+            xTicks={pullTicks}
             yTicks={[-30, -20, -10, 0, 10, 20, 30]}
-            xLabel="ΔP = P_B − P_A  (kPa)"
-            yLabel="θ (deg)"
-            xFmt={(v) => `ΔP ${signed(v, 0)} kPa`}
+            xLabel="STRING PULL (mm)  − lower · upper +"
+            yLabel="φ (deg / joint)"
+            xFmt={(v) => `Pull ${signed(v, 0)} mm`}
+            yFmt={(v) => `${signed(v)}°`}
+            refLines={[
+              { y: 25, label: '+25° STOP' },
+              { y: -25, label: '−25° STOP' },
+            ]}
+          />
+          <DataTable columns={['Pull (mm)', 'Pulling (°)', 'Releasing (°)']} rows={pulling.map((d, i) => [d.x, d.y, releasing[i].y])} />
+        </ChartPanel>
+
+        <ChartPanel
+          label="Fig 6.2"
+          title="Angle of Each Segment at Full Pull"
+          caption={`Every one of the ${segUp.length} joints, measured with each string fully pulled. None go past the ±25° limit.`}
+        >
+          <Chart
+            mode="dot"
+            ariaLabel={`Dot plot of the measured angle at each of ${segUp.length} segments with the upper string and then the lower string fully pulled, all within plus or minus 25 degrees`}
+            series={[
+              { name: 'Upper string pulled', color: A, data: segUp },
+              { name: 'Lower string pulled', color: B, data: segDown, shape: 'square' },
+            ]}
+            xDomain={[0.5, segUp.length + 0.5]}
+            yDomain={[-30, 30]}
+            xTicks={segUp.map((d) => d.x)}
+            yTicks={[-30, -20, -10, 0, 10, 20, 30]}
+            xLabel="SEGMENT # (1 = BASE)"
+            yLabel="φ (deg)"
+            xFmt={(v) => `Segment ${v}`}
             yFmt={(v) => `${signed(v)}°`}
             refLines={[
               { y: 25, label: '+25° LIMIT' },
@@ -125,47 +155,22 @@ export default function TestingData() {
             ]}
           />
           <DataTable
-            columns={['ΔP (kPa)', 'Loading (°)', 'Unloading (°)']}
-            rows={loading.map((d, i) => [d.x, d.y, unloading[i].y])}
+            columns={['Segment', 'Upper pulled (°)', 'Lower pulled (°)']}
+            rows={SEGMENT_ANGLES.upper.map((v, i) => [i + 1, v, SEGMENT_ANGLES.lower[i]])}
           />
-        </ChartPanel>
-
-        <ChartPanel
-          label="Fig 6.2"
-          title="Step Response, 0 → +25°"
-          caption={`Rise to 90% of target in ${t90} s with ${(((peak - 25) / 25) * 100).toFixed(1)}% overshoot under closed-loop PID.`}
-        >
-          <Chart
-            ariaLabel={`Line chart of bending angle over time for a step input to 25 degrees, reaching 90 percent at ${t90} seconds`}
-            series={[{ name: 'Measured θ', color: '#64ffda', data: STEP_RESPONSE }]}
-            xDomain={[0, 2]}
-            yDomain={[0, 30]}
-            xTicks={[0, 0.5, 1, 1.5, 2]}
-            yTicks={[0, 5, 10, 15, 20, 25, 30]}
-            xLabel="TIME (s)"
-            yLabel="θ (deg)"
-            xFmt={(v) => `t = ${v.toFixed(2)} s`}
-            yFmt={(v) => `${v.toFixed(1)}°`}
-            refLines={[
-              { y: 25, label: 'TARGET 25°' },
-              { y: 22.5, label: '90%', color: 'rgb(143 163 196 / 0.6)' },
-            ]}
-            vLines={t90 ? [{ x: t90, label: `t₉₀ = ${t90} s` }] : []}
-          />
-          <DataTable columns={['t (s)', 'θ (°)']} rows={STEP_RESPONSE.filter((_, i) => i % 2 === 0).map((d) => [d.x, d.y])} />
         </ChartPanel>
 
         <ChartPanel
           label="Fig 6.3"
-          title="Repeatability — Error from Commanded ±25°"
-          caption={`10 trials per direction. σ = ${sdPos.toFixed(2)}° at +25°, σ = ${sdNeg.toFixed(2)}° at −25°. Shaded band: ±1° tolerance.`}
+          title="Repeatability — Error from the ±25° Stop"
+          caption={`Average joint angle at full pull, 10 trials per direction. σ = ${sdPos.toFixed(2)}° at +25°, σ = ${sdNeg.toFixed(2)}° at −25°. Shaded band: ±1° tolerance.`}
         >
           <Chart
             mode="dot"
-            ariaLabel="Dot plot of angle error over 10 trials for the plus 25 and minus 25 degree commands, all within plus or minus 1 degree"
+            ariaLabel="Dot plot of joint angle error over 10 trials at full pull in each direction, all within plus or minus 1 degree"
             series={[
-              { name: '+25° command', color: A, data: posErr },
-              { name: '−25° command', color: B, data: negErr, shape: 'square' },
+              { name: 'Upper string (+25°)', color: A, data: posErr },
+              { name: 'Lower string (−25°)', color: B, data: negErr, shape: 'square' },
             ]}
             xDomain={[0.5, 10.5]}
             yDomain={[-1.5, 1.5]}
@@ -178,7 +183,7 @@ export default function TestingData() {
             bands={[{ y0: -1, y1: 1, color: '#64ffda' }]}
           />
           <DataTable
-            columns={['Trial', '+25° cmd (°)', '−25° cmd (°)']}
+            columns={['Trial', 'Upper pulled (°)', 'Lower pulled (°)']}
             rows={REPEATABILITY.positive.map((v, i) => [i + 1, v, REPEATABILITY.negative[i]])}
           />
         </ChartPanel>

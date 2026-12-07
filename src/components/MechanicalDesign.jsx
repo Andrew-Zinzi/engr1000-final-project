@@ -1,56 +1,69 @@
-import { ACTUATION_MODES, ARM_REGIONS, MATERIALS } from '../data/projectData'
+import { ACTUATION_MODES, ARM, ARM_REGIONS, MATERIALS } from '../data/projectData'
 import Icon from './ui/Icon'
 import { Panel, Section, SpecRow } from './ui/Blueprint'
 
-/** Section A–A: cross-section through a mid-segment. */
-function CrossSection() {
+const UPPER = '#1fb39a'
+const LOWER = '#d0852a'
+
+/** Detail of one joint: the next segment rotated to its +25° limit, with both strings. */
+function JointDetail() {
   const mono = { fontFamily: 'JetBrains Mono, monospace', fontSize: 10, fill: 'rgb(143 163 196)' }
+  const lim = ARM.maxSegAngle
+  const P = { x: 200, y: 175 }
+  const r = (d) => (d * Math.PI) / 180
+  const at = (deg, along, across) => {
+    const h = r(deg)
+    return { x: P.x + Math.cos(h) * along - Math.sin(h) * across, y: P.y - Math.sin(h) * along - Math.cos(h) * across }
+  }
+  const seg = (deg) => [at(deg, 4, 31), at(deg, 150, 28), at(deg, 150, -28), at(deg, 4, -31)].map((p) => `${p.x},${p.y}`).join(' ')
+  const pt = (p) => `${p.x},${p.y}`
+  const upper = [{ x: 20, y: P.y - 21 }, { x: 80, y: P.y - 21 }, { x: 160, y: P.y - 21 }, at(lim, 40, 19), at(lim, 115, 17), at(lim, 142, 17)]
+  const lower = [{ x: 20, y: P.y + 21 }, { x: 80, y: P.y + 21 }, { x: 160, y: P.y + 21 }, at(lim, 40, -19), at(lim, 115, -17), at(lim, 142, -17)]
+  const R = 172
+  const arcEnd = (deg) => at(deg, R, 0)
+
   return (
-    <svg viewBox="0 0 420 320" className="h-auto w-full" role="img" aria-label="Cross-section A-A of a mid segment showing dorsal and ventral chambers, the TPU spine and tendon lumens">
+    <svg viewBox="0 0 420 320" className="h-auto w-full" role="img" aria-label={`Joint detail: the next segment rotated to its plus ${lim} degree limit. The upper string is pulled and the lower string pays out.`}>
       <defs>
-        <pattern id="xs-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <line x1="0" y1="0" x2="0" y2="6" stroke="rgb(100 255 218 / 0.35)" strokeWidth="1" />
+        <pattern id="jd-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="6" stroke="rgb(100 255 218 / 0.3)" strokeWidth="1" />
         </pattern>
       </defs>
-      {/* centre marks */}
-      <g stroke="rgb(143 163 196 / 0.4)" strokeDasharray="10 3 2 3">
-        <line x1="210" y1="20" x2="210" y2="300" />
-        <line x1="60" y1="160" x2="360" y2="160" />
-      </g>
-      {/* outer silicone body (cut face) */}
-      <circle cx="210" cy="160" r="110" fill="url(#xs-hatch)" stroke="#64ffda" strokeWidth="1.5" />
-      {/* dorsal chamber A */}
-      <path d="M140,140 A72,72 0 0 1 280,140 L262,140 A54,54 0 0 0 158,140 Z" fill="#d0852a" fillOpacity="0.35" stroke="#d0852a" />
-      {/* ventral chamber B */}
-      <path d="M140,180 A72,72 0 0 0 280,180 L262,180 A54,54 0 0 1 158,180 Z" fill="#1fb39a" fillOpacity="0.35" stroke="#1fb39a" />
-      {/* TPU strain-limiting spine */}
-      <rect x="120" y="152" width="180" height="16" fill="#0a192f" stroke="#e6f1ff" strokeOpacity="0.8" />
-      {/* tendon lumens */}
-      <circle cx="210" cy="84" r="6" fill="#0a192f" stroke="#00f0ff" />
-      <circle cx="210" cy="236" r="6" fill="#0a192f" stroke="#00f0ff" />
 
-      {/* leaders */}
-      <g stroke="rgb(143 163 196 / 0.8)" fill="none">
-        <polyline points="210,104 300,40 340,40" />
-        <polyline points="270,180 330,230 360,230" />
-        <polyline points="300,152 340,126 368,126" />
-        <polyline points="204,84 120,30 80,30" />
-        <polyline points="118,220 70,270 40,270" />
-      </g>
-      <text x="342" y="44" {...mono}>CH-A</text>
-      <text x="362" y="234" {...mono}>CH-B</text>
-      <text x="322" y="120" {...mono}>TPU SPINE</text>
-      <text x="22" y="26" {...mono}>TENDON LUMEN</text>
-      <text x="10" y="284" {...mono}>ECOFLEX BODY</text>
+      {/* centre line + range of motion */}
+      <line x1="30" y1={P.y} x2="400" y2={P.y} stroke="rgb(143 163 196 / 0.4)" strokeDasharray="10 3 2 3" />
+      <polygon points={seg(0)} fill="none" stroke="rgb(143 163 196 / 0.35)" strokeDasharray="3 4" />
+      <polygon points={seg(-lim)} fill="none" stroke="rgb(143 163 196 / 0.35)" strokeDasharray="3 4" />
+      <path d={`M${pt(arcEnd(-lim))} A${R},${R} 0 0 0 ${pt(arcEnd(lim))}`} fill="none" stroke="#00f0ff" strokeWidth="1" />
+      {[lim, -lim].map((d) => {
+        const p = arcEnd(d)
+        return <circle key={d} cx={p.x} cy={p.y} r="3" fill="#00f0ff" />
+      })}
+      <text x={arcEnd(lim).x + 8} y={arcEnd(lim).y + 4} {...mono} fill="#00f0ff">+{lim}° MAX</text>
+      <text x={arcEnd(-lim).x + 8} y={arcEnd(-lim).y + 4} {...mono} fill="#00f0ff">−{lim}° MAX</text>
 
-      {/* diameter dimension */}
-      <g stroke="#00f0ff" strokeWidth="1">
-        <line x1="100" y1="300" x2="320" y2="300" />
-        <line x1="100" y1="292" x2="100" y2="308" />
-        <line x1="320" y1="292" x2="320" y2="308" />
-      </g>
-      <text x="210" y="316" textAnchor="middle" {...mono} fill="#00f0ff">Ø 40 mm (PLACEHOLDER)</text>
-      <text x="410" y="16" textAnchor="end" {...mono}>SECTION A–A · 2:1</text>
+      {/* segment i (fixed) */}
+      <rect x="40" y={P.y - 34} width={P.x - 42} height="68" fill="rgb(13 33 65)" stroke="#64ffda" />
+      <rect x="40" y={P.y - 34} width={P.x - 42} height="68" fill="url(#jd-hatch)" />
+      {/* segment i+1 at +25° */}
+      <polygon points={seg(lim)} fill="rgb(13 33 65)" stroke="#64ffda" />
+      <circle cx={P.x} cy={P.y} r="4" fill="#0a192f" stroke="#64ffda" />
+
+      {/* strings */}
+      <polyline points={upper.map(pt).join(' ')} fill="none" stroke={UPPER} strokeWidth="2" />
+      <polyline points={lower.map(pt).join(' ')} fill="none" stroke={LOWER} strokeWidth="1.4" strokeDasharray="4 3" />
+      {[...upper.slice(1, 5), ...lower.slice(1, 5)].map((p, i) => (
+        <circle key={i} cx={p.x} cy={p.y} r="2.5" fill="#0a192f" stroke={i < 4 ? UPPER : LOWER} />
+      ))}
+
+      {/* labels */}
+      <text x="40" y={P.y - 42} {...mono} fill={UPPER}>UPPER STRING · PULLED</text>
+      <text x="40" y={P.y + 50} {...mono} fill={LOWER}>LOWER STRING · PAYS OUT</text>
+      <text x="40" y={P.y + 66} {...mono}>SEGMENT i</text>
+      <text x={at(lim, 60, -48).x} y={at(lim, 60, -48).y} {...mono}>SEGMENT i+1</text>
+      <polyline points={`${P.x},${P.y + 4} ${P.x + 20},${P.y + 70} ${P.x + 34},${P.y + 70}`} fill="none" stroke="rgb(143 163 196 / 0.7)" />
+      <text x={P.x + 38} y={P.y + 74} {...mono}>PIVOT</text>
+      <text x="410" y="16" textAnchor="end" {...mono}>DETAIL — ONE JOINT</text>
     </svg>
   )
 }
@@ -62,7 +75,7 @@ export default function MechanicalDesign() {
       code="04"
       kicker="Mechanical Design & Actuation"
       title="Anatomy of the Arm"
-      intro="The arm is cast as one continuous silicone body in a 3-part PLA mold, then bonded to a rigid printed base. Three functional zones run from root to tip."
+      intro={`The arm is a chain of ${ARM.segments} segments on a rigid base. Every joint between segments can rotate ±${ARM.maxSegAngle}°, and two strings running along both sides bend all of them at once. Three zones run from base to tip.`}
     >
       {/* segment breakdown */}
       <div className="grid gap-6 md:grid-cols-3">
@@ -82,13 +95,14 @@ export default function MechanicalDesign() {
         ))}
       </div>
 
-      {/* actuation + cross-section */}
+      {/* actuation + joint detail */}
       <div className="mt-10 grid gap-6 lg:grid-cols-[1.1fr_1fr]">
-        <Panel label="Fig 4.1 — Section A–A" className="p-4 sm:p-6">
-          <CrossSection />
+        <Panel label="Fig 4.1 — Joint Detail" className="p-4 sm:p-6">
+          <JointDetail />
           <p className="mt-3 font-mono text-[11px] leading-relaxed text-muted">
-            Pressurising <span className="text-series-b">CH-A</span> lengthens the dorsal face → arm bends ventrally (−θ).
-            Pressurising <span className="text-series-a">CH-B</span> lengthens the ventral face → arm bends dorsally (+θ).
+            Pulling the <span className="text-series-a">upper string</span> closes the upper side of every joint, so each
+            segment tips up until it reaches +{ARM.maxSegAngle}°. Pulling the <span className="text-series-b">lower string</span>{' '}
+            does the opposite.
           </p>
         </Panel>
 
@@ -116,13 +130,11 @@ export default function MechanicalDesign() {
 
       {/* materials */}
       <Panel label="Table 4.1 — Material Schedule" className="mt-10 overflow-x-auto p-0">
-        <table className="w-full min-w-[640px] text-left text-sm">
+        <table className="w-full min-w-[520px] text-left text-sm">
           <thead>
             <tr className="border-b border-neon/25 font-mono text-[10px] tracking-[0.18em] text-muted uppercase">
               <th className="p-4 font-medium">Material</th>
               <th className="p-4 font-medium">Role</th>
-              <th className="p-4 font-medium">Shore</th>
-              <th className="p-4 font-medium">Elongation @ Break</th>
               <th className="p-4 font-medium">Note</th>
             </tr>
           </thead>
@@ -131,8 +143,6 @@ export default function MechanicalDesign() {
               <tr key={m.name} className="border-b border-dashed border-neon/10 last:border-0">
                 <td className="p-4 font-mono text-xs text-neon">{m.name}</td>
                 <td className="p-4 text-ink">{m.role}</td>
-                <td className="p-4 font-mono text-xs text-ink">{m.shore}</td>
-                <td className="p-4 font-mono text-xs text-ink">{m.elong}</td>
                 <td className="p-4 text-muted">{m.note}</td>
               </tr>
             ))}
