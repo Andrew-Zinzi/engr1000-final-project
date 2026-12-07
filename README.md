@@ -1,18 +1,62 @@
 # engr1000-final-project
 
-# React + Vite
+Project website for our ENGR 1000 final design project: a **biomimetic soft robotic arm** inspired by the octopus muscular hydrostat. It bends both ways to a validated **±25°**.
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Built with React + Vite, Tailwind CSS v4 and Lucide icons. It's styled like a blueprint / CAD drawing sheet.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # production build → dist/
+npm run lint
+```
 
-## React Compiler
+## Structure
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```
+src/
+├── App.jsx                    # page composition
+├── main.jsx
+├── index.css                  # Tailwind v4 theme tokens, blueprint grid, frames, slider
+├── data/
+│   └── projectData.js         # ← ALL content & numbers live here
+└── components/
+    ├── Header.jsx             # nav + hero + CAD title block           (01)
+    ├── ArmSimulator.jsx       # interactive kinematic SVG simulator    (02)
+    ├── Abstract.jsx           # executive summary                       (03)
+    ├── MechanicalDesign.jsx   # anatomy, section A–A, materials         (04)
+    ├── ControlSystems.jsx     # block diagram, hardware, firmware       (05)
+    ├── TestingData.jsx        # spec cards, charts, media gallery       (06)
+    ├── TeamDocs.jsx           # team, collapsible BOM, CAD, repo link   (07)
+    ├── Footer.jsx
+    └── ui/
+        ├── Blueprint.jsx      # Panel, Section, RegMarks, StatusBadge, SpecRow
+        ├── Chart.jsx          # dependency-free SVG line/dot chart with tooltips
+        └── Icon.jsx           # Lucide-by-name lookup for data files
+```
 
-## Expanding the ESLint configuration
+## Tailwind configuration
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+This project uses **Tailwind CSS v4**, which is configured in CSS instead of a `tailwind.config.js` file. The theme tokens are in the `@theme` block at the top of `src/index.css`. Examples: `bg-navy-950`, `text-neon`, `text-electric`, `font-mono`. The `@tailwindcss/vite` plugin is registered in `vite.config.js`.
+
+## Editing content
+
+Everything shown on the site comes from `src/data/projectData.js`.
+
+- Values marked `// PLACEHOLDER` are representative numbers. **Replace them with measured results before presenting.**
+- **Test charts:** paste your logged data into `ANGLE_VS_PRESSURE`, `REPEATABILITY` and `STEP_RESPONSE`.
+- **Gallery:** put images or videos in `public/media/`, then add `src: '/media/file.jpg'` to the matching `GALLERY` entry.
+- **CAD downloads:** point each `CAD_FILES[].href` at a file in `public/cad/` or in the repo.
+- **Team / BOM:** edit `TEAM` and `BOM`. Totals are calculated automatically.
+
+## Simulator model
+
+The arm uses a constant-curvature model. A bend θ is split equally across N segments. The tip position for an arc of length L is:
+
+```
+x = L·sin θ / θ        y = L·(1 − cos θ) / θ
+```
+
+Chamber ΔP and tendon ΔT are linear gains (`ARM.kPaPerDeg`, `ARM.tendonNPerDeg`). Calibrate them against your bench data.
