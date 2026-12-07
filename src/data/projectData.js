@@ -175,13 +175,14 @@ export const SEGMENT_ANGLES = {
 }
 
 export const GALLERY = [
-  // Add `src: '/media/your-photo.jpg'` (file in /public/media) and `type: 'image' | 'video'`
-  { fig: '6.4', caption: 'Test setup with protractor backplate', type: 'image' },
-  { fig: '6.5', caption: 'Full curl, upper string pulled', type: 'image' },
-  { fig: '6.6', caption: 'Full curl, lower string pulled', type: 'image' },
-  { fig: '6.7', caption: 'Curling back and forth by hand', type: 'video' },
-  { fig: '6.8', caption: 'Segment set and string routing', type: 'image' },
-  { fig: '6.9', caption: 'Grasp demo: arm wrapping a cylinder', type: 'video' },
+  // Files live in /public/media. `type: 'image' | 'video'`.
+  // `light: true` puts the image on a white tile (for CAD renders with white backgrounds).
+  // An entry without `src` shows a "pending" placeholder tile.
+  { fig: '6.4', caption: 'CAD — arm straight (neutral), 15 segments', type: 'image', src: '/media/arm-straight.png', light: true },
+  { fig: '6.5', caption: 'CAD — arm fully curled at the joint limits', type: 'image', src: '/media/arm-curled-full.png', light: true },
+  { fig: '6.6', caption: 'CAD — arm part-way through a curl', type: 'image', src: '/media/arm-curled-partial.png', light: true },
+  { fig: '6.7', caption: 'CAD — hexagonal-segment version, curled', type: 'image', src: '/media/hex-segment-concept.png', light: true },
+  { fig: '6.8', caption: 'Slicer preview — all parts on one build plate (4 h 50 m, 108 g filament)', type: 'image', src: '/media/print-plate-slicer.png' },
 ]
 
 /* ------------------------ TEAM & DOCUMENTATION ------------------------ */

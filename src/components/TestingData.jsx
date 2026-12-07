@@ -1,6 +1,7 @@
-import { BadgeCheck, Camera, ChevronDown, Video } from 'lucide-react'
-import { ANGLE_VS_PULL, GALLERY, REPEATABILITY, SEGMENT_ANGLES, SPEC_CARDS } from '../data/projectData'
+import { BadgeCheck, ChevronDown } from 'lucide-react'
+import { ANGLE_VS_PULL, REPEATABILITY, SEGMENT_ANGLES, SPEC_CARDS } from '../data/projectData'
 import Chart from './ui/Chart'
+import Gallery from './Gallery'
 import Icon from './ui/Icon'
 import { Panel, Section } from './ui/Blueprint'
 
@@ -49,12 +50,12 @@ function DataTable({ columns, rows }) {
   )
 }
 
-function ChartPanel({ label, title, caption, children }) {
+function ChartPanel({ label, title, caption, children, className = '' }) {
   return (
-    <Panel label={label} className="flex flex-col p-5">
+    <Panel label={label} className={`flex flex-col p-5 ${className}`}>
       <h3 className="text-base text-ink">{title}</h3>
       <p className="mt-1 mb-4 text-sm text-muted">{caption}</p>
-      <div className="mt-auto">{children}</div>
+      <div className="mt-auto w-full max-w-3xl">{children}</div>
     </Panel>
   )
 }
@@ -162,6 +163,7 @@ export default function TestingData() {
 
         <ChartPanel
           label="Fig 6.3"
+          className="lg:col-span-2"
           title="Repeatability — Error from the ±25° Stop"
           caption={`Average joint angle at full pull, 10 trials per direction. σ = ${sdPos.toFixed(2)}° at +25°, σ = ${sdNeg.toFixed(2)}° at −25°. Shaded band: ±1° tolerance.`}
         >
@@ -188,38 +190,9 @@ export default function TestingData() {
           />
         </ChartPanel>
 
-        {/* gallery */}
-        <Panel label="Fig 6.4 – 6.9 · Test Media" className="p-5">
-          <h3 className="text-base text-ink">Prototype Test Gallery</h3>
-          <p className="mt-1 mb-4 text-sm text-muted">
-            Drop photos / clips in <code className="font-mono text-xs text-neon">public/media</code> and add a{' '}
-            <code className="font-mono text-xs text-neon">src</code> in <code className="font-mono text-xs text-neon">projectData.js</code>.
-          </p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {GALLERY.map((g) => (
-              <figure key={g.fig} className="group relative aspect-[4/3] overflow-hidden border border-dashed border-neon/30 bg-navy-950/60">
-                {g.src ? (
-                  g.type === 'video' ? (
-                    <video src={g.src} className="h-full w-full object-cover" controls muted playsInline />
-                  ) : (
-                    <img src={g.src} alt={g.caption} className="h-full w-full object-cover" loading="lazy" />
-                  )
-                ) : (
-                  <div className="hatch flex h-full w-full flex-col items-center justify-center gap-1.5 p-2 text-center">
-                    {g.type === 'video' ? <Video size={22} className="text-neon/70" /> : <Camera size={22} className="text-neon/70" />}
-                    <span className="font-mono text-[9px] tracking-[0.15em] text-muted uppercase">
-                      {g.type === 'video' ? 'Video' : 'Photo'} pending
-                    </span>
-                  </div>
-                )}
-                <figcaption className="absolute inset-x-0 bottom-0 translate-y-full bg-navy-950/95 p-2 text-[11px] leading-snug text-ink transition-transform group-hover:translate-y-0">
-                  <span className="font-mono text-neon">FIG {g.fig}</span> — {g.caption}
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        </Panel>
       </div>
+
+      <Gallery />
     </Section>
   )
 }
