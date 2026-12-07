@@ -340,28 +340,34 @@ export const GALLERY = [
 export const TEAM = [
   // PLACEHOLDER — replace with real names / roles
   {
-    name: "Team Member 01",
-    role: "Project Lead / Systems Integration",
-    discipline: "Mechanical Engineering",
-    initials: "TM1",
+    name: "Andrew Zinzi",
+    role: "Arm segment design, prototyping",
+    discipline: "Computer Science and Engineering",
+    initials: "AZ",
   },
   {
-    name: "Team Member 02",
-    role: "Segment Design & Fabrication",
+    name: "David Yonce",
+    role: "Arm segment design, prototyping",
     discipline: "Biomedical Engineering",
-    initials: "TM2",
+    initials: "DY",
   },
   {
-    name: "Team Member 03",
-    role: "String Routing & Actuation",
-    discipline: "Mechanical Engineering",
-    initials: "TM3",
+    name: "Elijah Aparicio",
+    role: "Arm base design",
+    discipline: "Environmental Engineering",
+    initials: "EA",
   },
   {
-    name: "Team Member 04",
-    role: "Testing, Data & Documentation",
-    discipline: "Computer Engineering",
-    initials: "TM4",
+    name: "Gavin Cannizzaro",
+    role: "To Be Updated",
+    discipline: "Engineering",
+    initials: "GZ",
+  },
+  {
+    name: "Matt Saam",
+    role: "Winch Design, 3D Printing Lead",
+    discipline: "Robotics Engineering",
+    initials: "MS",
   },
 ];
 

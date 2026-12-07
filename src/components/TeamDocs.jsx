@@ -74,7 +74,7 @@ export default function TeamDocs() {
       id="team"
       code="07"
       kicker="Team & Documentation"
-      title="Engineering Team"
+      title="Engineering Team 67"
       intro="Everything needed to reproduce the arm — CAD, segment files, string routing and BOM — lives in the project repository."
     >
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
