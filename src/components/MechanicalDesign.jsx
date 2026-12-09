@@ -5,7 +5,7 @@ import { Panel, Section, SpecRow } from './ui/Blueprint'
 const UPPER = '#1fb39a'
 const LOWER = '#d0852a'
 
-/** Detail of one joint: the next segment rotated to its +25° limit, with both strings. */
+/** Detail of one joint: the next segment rotated to its +25° limit, with both wires. */
 function JointDetail() {
   const mono = { fontFamily: 'JetBrains Mono, monospace', fontSize: 10, fill: 'rgb(143 163 196)' }
   const lim = ARM.maxSegAngle
@@ -23,7 +23,7 @@ function JointDetail() {
   const arcEnd = (deg) => at(deg, R, 0)
 
   return (
-    <svg viewBox="0 0 420 320" className="h-auto w-full" role="img" aria-label={`Joint detail: the next segment rotated to its plus ${lim} degree limit. The upper string is pulled and the lower string pays out.`}>
+    <svg viewBox="0 0 420 320" className="h-auto w-full" role="img" aria-label={`Joint detail: the next segment rotated to its plus ${lim} degree limit. The upper wire is pulled and the lower wire pays out.`}>
       <defs>
         <pattern id="jd-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="6" stroke="rgb(100 255 218 / 0.3)" strokeWidth="1" />
@@ -49,7 +49,7 @@ function JointDetail() {
       <polygon points={seg(lim)} fill="rgb(13 33 65)" stroke="#64ffda" />
       <circle cx={P.x} cy={P.y} r="4" fill="#0a192f" stroke="#64ffda" />
 
-      {/* strings */}
+      {/* wires */}
       <polyline points={upper.map(pt).join(' ')} fill="none" stroke={UPPER} strokeWidth="2" />
       <polyline points={lower.map(pt).join(' ')} fill="none" stroke={LOWER} strokeWidth="1.4" strokeDasharray="4 3" />
       {[...upper.slice(1, 5), ...lower.slice(1, 5)].map((p, i) => (
@@ -57,8 +57,8 @@ function JointDetail() {
       ))}
 
       {/* labels */}
-      <text x="40" y={P.y - 42} {...mono} fill={UPPER}>UPPER STRING · PULLED</text>
-      <text x="40" y={P.y + 50} {...mono} fill={LOWER}>LOWER STRING · PAYS OUT</text>
+      <text x="40" y={P.y - 42} {...mono} fill={UPPER}>UPPER WIRE · PULLED</text>
+      <text x="40" y={P.y + 50} {...mono} fill={LOWER}>LOWER WIRE · PAYS OUT</text>
       <text x="40" y={P.y + 66} {...mono}>SEGMENT i</text>
       <text x={at(lim, 60, -48).x} y={at(lim, 60, -48).y} {...mono}>SEGMENT i+1</text>
       <polyline points={`${P.x},${P.y + 4} ${P.x + 20},${P.y + 70} ${P.x + 34},${P.y + 70}`} fill="none" stroke="rgb(143 163 196 / 0.7)" />
@@ -75,7 +75,7 @@ export default function MechanicalDesign() {
       code="04"
       kicker="Mechanical Design & Actuation"
       title="Anatomy of the Arm"
-      intro={`The arm is a chain of ${ARM.segments} segments on a rigid base. Every joint between segments can rotate ±${ARM.maxSegAngle}°, and two strings running along both sides bend all of them at once. Three zones run from base to tip.`}
+      intro={`The arm is a chain of ${ARM.segments} 3D-printed segments, set on hinge pins, on a printed base. Every joint between segments can rotate ±${ARM.maxSegAngle}°, and two wires running along both sides bend all of them at once. Three zones run from base to tip.`}
     >
       {/* segment breakdown */}
       <div className="grid gap-6 md:grid-cols-3">
@@ -100,8 +100,8 @@ export default function MechanicalDesign() {
         <Panel label="Fig 4.1 — Joint Detail" className="p-4 sm:p-6">
           <JointDetail />
           <p className="mt-3 font-mono text-[11px] leading-relaxed text-muted">
-            Pulling the <span className="text-series-a">upper string</span> closes the upper side of every joint, so each
-            segment tips up until it reaches +{ARM.maxSegAngle}°. Pulling the <span className="text-series-b">lower string</span>{' '}
+            Pulling the <span className="text-series-a">upper wire</span> closes the upper side of every joint, so each
+            segment tips up until it reaches +{ARM.maxSegAngle}°. Pulling the <span className="text-series-b">lower wire</span>{' '}
             does the opposite.
           </p>
         </Panel>
@@ -129,25 +129,27 @@ export default function MechanicalDesign() {
       </div>
 
       {/* materials */}
-      <Panel label="Table 4.1 — Material Schedule" className="mt-10 overflow-x-auto p-0">
-        <table className="w-full min-w-[520px] text-left text-sm">
-          <thead>
-            <tr className="border-b border-neon/25 font-mono text-[10px] tracking-[0.18em] text-muted uppercase">
-              <th className="p-4 font-medium">Material</th>
-              <th className="p-4 font-medium">Role</th>
-              <th className="p-4 font-medium">Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            {MATERIALS.map((m) => (
-              <tr key={m.name} className="border-b border-dashed border-neon/10 last:border-0">
-                <td className="p-4 font-mono text-xs text-neon">{m.name}</td>
-                <td className="p-4 text-ink">{m.role}</td>
-                <td className="p-4 text-muted">{m.note}</td>
+      <Panel label="Table 4.1 — Material Schedule" className="mt-10 p-0">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-neon/25 font-mono text-[10px] tracking-[0.18em] text-muted uppercase">
+                <th className="p-4 font-medium">Material</th>
+                <th className="p-4 font-medium">Role</th>
+                <th className="p-4 font-medium">Note</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {MATERIALS.map((m) => (
+                <tr key={m.name} className="border-b border-dashed border-neon/10 last:border-0">
+                  <td className="p-4 font-mono text-xs text-neon">{m.name}</td>
+                  <td className="p-4 text-ink">{m.role}</td>
+                  <td className="p-4 text-muted">{m.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Panel>
     </Section>
   )

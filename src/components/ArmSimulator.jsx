@@ -23,7 +23,7 @@ const W0 = 40 // px width at the base
 const GAP = 1.6 // px gap between segments
 const MOUNT_W = 70
 const MOUNT_LEFT = BASE.x - MOUNT_W
-const TAIL = 60 // px of string outside the mount at neutral
+const TAIL = 60 // px of wire outside the mount at neutral
 
 const rad = (d) => (d * Math.PI) / 180
 const widthAt = (i) => W0 * Q ** (i * 0.7) // width tapers more gently than length
@@ -32,13 +32,13 @@ const normalOf = (h) => ({ x: -Math.sin(h), y: -Math.cos(h) }) // points to the 
 const add = (p, v, s = 1) => ({ x: p.x + v.x * s, y: p.y + v.y * s })
 const polyStr = (pts) => pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')
 
-// distance from the centreline to the string guide at joint i (mm)
-const stringOffsetMm = (i) =>
-  ARM.stringOffsetBaseMm + (ARM.stringOffsetTipMm - ARM.stringOffsetBaseMm) * (i / (N - 1))
-const SUM_OFFSET_MM = Array.from({ length: N }, (_, i) => stringOffsetMm(i)).reduce((a, b) => a + b, 0)
+// distance from the centreline to the wire guide at joint i (mm)
+const wireOffsetMm = (i) =>
+  ARM.wireOffsetBaseMm + (ARM.wireOffsetTipMm - ARM.wireOffsetBaseMm) * (i / (N - 1))
+const SUM_OFFSET_MM = Array.from({ length: N }, (_, i) => wireOffsetMm(i)).reduce((a, b) => a + b, 0)
 
-/** String pull (mm) needed to bend every joint by φ: each joint shortens that side by r·φ. */
-const stringPullMm = (phiDeg) => SUM_OFFSET_MM * Math.abs(rad(phiDeg))
+/** Wire pull (mm) needed to bend every joint by φ: each joint shortens that side by r·φ. */
+const wirePullMm = (phiDeg) => SUM_OFFSET_MM * Math.abs(rad(phiDeg))
 
 function armGeometry(phiDeg) {
   const phi = rad(phiDeg)
@@ -62,7 +62,7 @@ function armGeometry(phiDeg) {
       w: ws + we,
       mid: add(p0, d, SEG_LEN[k] / 2),
       pts: [add(s, n, ws), add(e, n, we), add(e, n, -we), add(s, n, -ws)],
-      // string guide holes at 25% and 75% of the segment, one on each side
+      // wire guide holes at 25% and 75% of the segment, one on each side
       guides: [0.25, 0.75].map((f) => {
         const c = add(p0, d, SEG_LEN[k] * f)
         const off = (widthAt(k + f) / 2) * 0.62
@@ -141,7 +141,7 @@ const MONO = 'JetBrains Mono, monospace'
 
 function ArmSchematic({ angle, selected, onSelect }) {
   const geo = armGeometry(angle)
-  const pullPx = stringPullMm(angle) * PX_PER_MM
+  const pullPx = wirePullMm(angle) * PX_PER_MM
   const upperPulled = angle > 0.05
   const lowerPulled = angle < -0.05
 
@@ -156,17 +156,17 @@ function ArmSchematic({ angle, selected, onSelect }) {
   const tip = geo.tip
   const dispMm = Math.hypot(tip.x - neutralTip.x, tip.y - neutralTip.y) / PX_PER_MM
 
-  // strings: mount exit → each segment's guides → tied off at the top segment
+  // wires: mount exit → each segment's guides → tied off at the top segment
   const last = geo.segments[N - 1]
   const anchor = (side) => add(add(geo.joints[N], dirOf(last.h), -GAP - 2), last.n, side * (widthAt(N) / 2) * 0.62)
   const exitOff = (W0 / 2) * 0.62
-  const stringPath = (side, tailPx) => [
+  const wirePath = (side, tailPx) => [
     { x: MOUNT_LEFT - tailPx, y: BASE.y - side * exitOff },
     { x: BASE.x, y: BASE.y - side * exitOff },
     ...geo.segments.flatMap((s) => s.guides.map((g) => (side > 0 ? g.up : g.low))),
     anchor(side),
   ]
-  const strings = [
+  const wires = [
     { side: 1, color: UPPER, pulled: upperPulled, tail: TAIL + (upperPulled ? pullPx : -pullPx), label: 'UPPER' },
     { side: -1, color: LOWER, pulled: lowerPulled, tail: TAIL + (lowerPulled ? pullPx : -pullPx), label: 'LOWER' },
   ]
@@ -203,7 +203,7 @@ function ArmSchematic({ angle, selected, onSelect }) {
       viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
       className="h-auto w-full select-none"
       role="group"
-      aria-label={`String-driven arm schematic: each of ${N} segments bent ${angle.toFixed(1)} degrees, tip rotated ${total.toFixed(0)} degrees`}
+      aria-label={`Wire-driven arm schematic: each of ${N} segments bent ${angle.toFixed(1)} degrees, tip rotated ${total.toFixed(0)} degrees`}
     >
       <defs>
         <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -264,12 +264,12 @@ function ArmSchematic({ angle, selected, onSelect }) {
         </g>
       ))}
 
-      {/* --- strings --- */}
+      {/* --- wires --- */}
       <g pointerEvents="none" fill="none">
-        {strings.map((st) => (
+        {wires.map((st) => (
           <polyline
             key={st.side}
-            points={polyStr(stringPath(st.side, Math.max(12, st.tail)))}
+            points={polyStr(wirePath(st.side, Math.max(12, st.tail)))}
             stroke={st.color}
             strokeWidth={st.pulled ? 2 : 1.2}
             strokeOpacity={st.pulled ? 1 : 0.55}
@@ -295,9 +295,9 @@ function ArmSchematic({ angle, selected, onSelect }) {
         })}
       </g>
 
-      {/* string tails + pull labels */}
+      {/* wire tails + pull labels */}
       <g fontFamily={MONO} fontSize="9.5" pointerEvents="none">
-        {strings.map((st) => {
+        {wires.map((st) => {
           const x = MOUNT_LEFT - Math.max(12, st.tail)
           const y = BASE.y - st.side * exitOff
           return (
@@ -376,7 +376,7 @@ function ArmSchematic({ angle, selected, onSelect }) {
         </text>
       </g>
       <text x={VIEW_W - 16} y={VIEW_H - 18} textAnchor="end" fontFamily={MONO} fontSize="9" fill="rgb(143 163 196 / 0.8)">
-        FIG 2.1 — {N}-SEGMENT STRING-DRIVEN MODEL · L={ARM.lengthMm} mm
+        FIG 2.1 — {N}-SEGMENT WIRE-DRIVEN MODEL · L={ARM.lengthMm} mm
       </text>
     </svg>
   )
@@ -439,8 +439,8 @@ export default function ArmSimulator() {
   const dy = (BASE.y - geo.tip.y) / PX_PER_MM
   const disp = Math.hypot(dx, dy)
   const total = angle * N
-  const pull = stringPullMm(angle)
-  const activeString = angle > 0.05 ? 'Upper string pulled' : angle < -0.05 ? 'Lower string pulled' : 'Both strings slack'
+  const pull = wirePullMm(angle)
+  const activeWire = angle > 0.05 ? 'Upper wire pulled' : angle < -0.05 ? 'Lower wire pulled' : 'Both wires slack'
   const pct = (Math.abs(angle) / MAX) * 100
   const sgn = (v, d = 1) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(d)}`
   const tSign = target > 0 ? '+' : target < 0 ? '−' : ''
@@ -457,7 +457,7 @@ export default function ArmSimulator() {
       code="02"
       kicker="Interactive · Real-time"
       title="Kinematic Arm Simulator"
-      intro={`Set the bend of each joint. Each of the ${N} segments can rotate up to ±${MAX}°, so together the tip can turn as far as ±${MAX_TIP_ROTATION}°. Pulling the upper string curls the arm up and pulling the lower string curls it down. Click any lettered region to inspect it.`}
+      intro={`Set the bend of each joint. Each of the ${N} segments can rotate up to ±${MAX}°, so together the tip can turn as far as ±${MAX_TIP_ROTATION}°. Pulling the upper wire curls the arm up and pulling the lower wire curls it down. Click any lettered region to inspect it. Distances in mm are model estimates, not measurements.`}
     >
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
         <div className="space-y-6">
@@ -468,7 +468,7 @@ export default function ArmSimulator() {
             <ArmSchematic angle={angle} selected={selected} onSelect={setSelected} />
           </Panel>
 
-          <Panel label="String Control" className="p-5">
+          <Panel label="Wire Control" className="p-5">
             <div className="grid items-center gap-5 lg:grid-cols-[1fr_auto]">
               <div>
                 <div className="mb-1 flex items-center justify-between font-mono text-xs">
@@ -493,9 +493,9 @@ export default function ArmSimulator() {
                   aria-valuetext={`${target} degrees per joint`}
                 />
                 <div className="flex justify-between font-mono text-[10px] text-muted">
-                  <span>−25° · lower string</span>
+                  <span>−25° · lower wire</span>
                   <span>0°</span>
-                  <span>upper string · +25°</span>
+                  <span>upper wire · +25°</span>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -525,15 +525,15 @@ export default function ArmSimulator() {
             />
             <Readout
               icon={Cable}
-              label="String Pull"
+              label="Wire Pull"
               value={pull.toFixed(1)}
               unit="mm"
-              sub={activeString}
-              pct={(pull / stringPullMm(MAX)) * 100}
+              sub={activeWire}
+              pct={(pull / wirePullMm(MAX)) * 100}
               color={angle >= 0 ? UPPER : LOWER}
             />
             <Readout icon={Ruler} label="Tip Displacement" value={disp.toFixed(0)} unit="mm" sub={`Δx ${sgn(dx, 0)} · Δy ${sgn(dy, 0)}`} />
-            <Readout icon={Crosshair} label="Bending Joints" value={Math.abs(angle) > 0.05 ? N : 0} unit={`of ${N}`} sub="Strings pass every joint" />
+            <Readout icon={Crosshair} label="Bending Joints" value={Math.abs(angle) > 0.05 ? N : 0} unit={`of ${N}`} sub="Wires pass every joint" />
             <Readout icon={Scan} label="Inspecting" value={ARM_REGIONS[selected].tag} unit={ARM_REGIONS[selected].partNo} sub={ARM_REGIONS[selected].name} />
           </div>
         </Panel>

@@ -1,6 +1,6 @@
 # engr1000-final-project
 
-Project website for our ENGR 1000 final design project: a **biomimetic soft robotic arm** inspired by the octopus. It has 15 segments, each bending up to **±25°**, and is operated by hand with two strings that run along both sides to the top segment.
+Project website for **Articulating Octopus Tentacle**, our ENGR1000 project (Group 67, UConn). The tentacle has 15 3D-printed segments, each bending up to **±25°**, and is worked by hand with two metal wires that run along both sides to an end cap.
 
 Built with React + Vite, Tailwind CSS v4 and Lucide icons. It's styled like a blueprint / CAD drawing sheet.
 
@@ -27,13 +27,13 @@ src/
     ├── ArmSimulator.jsx       # interactive kinematic SVG simulator    (02)
     ├── Abstract.jsx           # executive summary                       (03)
     ├── MechanicalDesign.jsx   # anatomy, joint detail, materials         (04)
-    ├── ControlSystems.jsx     # string routing + how the arm is operated (05)
-    ├── TestingData.jsx        # spec cards, charts, media gallery       (06)
-    ├── TeamDocs.jsx           # team, collapsible BOM, CAD, repo link   (07)
+    ├── ControlSystems.jsx     # wire routing + how the arm is operated (05)
+    ├── Development.jsx        # spec cards, stages, lessons, future work (06)
+    ├── Gallery.jsx            # image grid with full-size viewer
+    ├── TeamDocs.jsx           # team, budget, repo link        (07)
     ├── Footer.jsx
     └── ui/
         ├── Blueprint.jsx      # Panel, Section, RegMarks, StatusBadge, SpecRow
-        ├── Chart.jsx          # dependency-free SVG line/dot chart with tooltips
         └── Icon.jsx           # Lucide-by-name lookup for data files
 ```
 
@@ -45,14 +45,12 @@ This project uses **Tailwind CSS v4**, which is configured in CSS instead of a `
 
 Everything shown on the site comes from `src/data/projectData.js`.
 
-- Values marked `// PLACEHOLDER` are representative numbers. **Replace them with measured results before presenting.**
-- **Test charts:** paste your logged data into `ANGLE_VS_PULL`, `SEGMENT_ANGLES` and `REPEATABILITY`.
+- Content follows the project poster. Values marked `// PLACEHOLDER` are model estimates for the simulator, not measurements.
 - **Gallery:** put images or videos in `public/media/`, then add `src: '/media/file.jpg'` to the matching `GALLERY` entry.
-- **CAD downloads:** point each `CAD_FILES[].href` at a file in `public/cad/` or in the repo.
-- **Team / BOM:** edit `TEAM` and `BOM`. Totals are calculated automatically.
+- **Team / budget:** edit `TEAM` and `BUDGET`. The total is calculated automatically.
 
 ## Simulator model
 
 Every one of the 15 joints bends by the same angle φ, limited to ±25°, so the tip rotates N × φ (up to ±375°). Segments get shorter toward the tip (`ARM.lengthTaper`), so a full curl draws as a spiral.
 
-String pull is estimated as ΔL ≈ Σ rᵢ × φ, where rᵢ is the string's distance from the centreline at joint i (`ARM.stringOffsetBaseMm` → `ARM.stringOffsetTipMm`). Measure these on your arm and update them.
+Wire pull is estimated as ΔL ≈ Σ rᵢ × φ, where rᵢ is the wire's distance from the centreline at joint i (`ARM.wireOffsetBaseMm` → `ARM.wireOffsetTipMm`). Measure these on your arm and update them.

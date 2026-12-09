@@ -3,7 +3,7 @@ import ArmSimulator from './components/ArmSimulator'
 import Abstract from './components/Abstract'
 import MechanicalDesign from './components/MechanicalDesign'
 import ControlSystems from './components/ControlSystems'
-import TestingData from './components/TestingData'
+import Development from './components/Development'
 import TeamDocs from './components/TeamDocs'
 import Footer from './components/Footer'
 
@@ -22,7 +22,7 @@ export default function App() {
         <Abstract />
         <MechanicalDesign />
         <ControlSystems />
-        <TestingData />
+        <Development />
         <TeamDocs />
       </main>
       <Footer />

@@ -90,11 +90,11 @@ function TitleBlock() {
   const cells = [
     ['Project ID', PROJECT.id, 'col-span-2'],
     ['Rev', PROJECT.revision],
-    ['Course', 'ENGR 1000'],
+    ['Course', 'ENGR1000'],
     ['Term', PROJECT.term],
-    ['Scale', '1 : 1'],
+    ['Group', PROJECT.group],
     ['Joint Limit', '±25° / seg', '', true],
-    ['Actuation', 'Strings, by hand'],
+    ['Actuation', 'Wires, by hand'],
     ['Sheet', '01 / 07'],
   ]
   return (
@@ -102,7 +102,7 @@ function TitleBlock() {
       <div className="border-b border-neon/20 p-5">
         <div className="label-mono mb-2 text-muted">Drawing Title</div>
         <div className="font-mono text-lg leading-snug text-ink">
-          SOFT ROBOTIC ARM — <span className="text-neon">STRING-ACTUATED, 15 SEGMENTS</span>
+          OCTOPUS TENTACLE — <span className="text-neon">WIRE-DRIVEN, 15 SEGMENTS</span>
         </div>
       </div>
       <div className="grid grid-cols-3">
@@ -135,14 +135,18 @@ export default function Header() {
 
           <p className="label-mono mb-4">{PROJECT.course}</p>
           <h1 className="text-4xl leading-[1.05] font-bold text-ink sm:text-5xl lg:text-6xl">
-            Biomimetic Soft <br className="hidden sm:block" />
-            Robotic Arm<span className="text-neon">_</span>
+            Articulating <br className="hidden sm:block" />
+            Octopus Tentacle<span className="text-neon">_</span>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-            An octopus-inspired arm of <span className="text-ink">15 segments</span>, operated by hand with two
-            strings that run along both sides. Every segment bends up to{' '}
+            A 3D-printed tentacle of <span className="text-ink">15 segments</span> that emulates the spiraling grasp
+            of an octopus. It is worked by hand with two
+            metal wires that run along both sides. Every segment bends up to{' '}
             <span className="font-mono text-neon">±25°</span>, so the whole arm can curl up to{' '}
             <span className="font-mono text-neon">±375°</span>.
+          </p>
+          <p className="mt-4 text-sm text-muted">
+            {PROJECT.school} · Faculty Advisor: <span className="text-ink">{PROJECT.advisor}</span>
           </p>
 
           <div className="mt-8 flex flex-wrap gap-3">
@@ -158,7 +162,7 @@ export default function Header() {
             {[
               ['±25°', 'Per segment'],
               ['15', 'Segments'],
-              ['2', 'Strings'],
+              ['2', 'Wires'],
             ].map(([v, k]) => (
               <div key={k} className="border-r border-neon/15 pt-4 pr-4 last:border-r-0 [&:not(:first-child)]:pl-4">
                 <dt className="font-mono text-[10px] tracking-[0.2em] text-muted uppercase">{k}</dt>
