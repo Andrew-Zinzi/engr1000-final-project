@@ -81,7 +81,7 @@ export default function Gallery() {
   const nav = (d) => setOpen((i) => (i + d + viewable.length) % viewable.length)
 
   return (
-    <Panel label={`Fig ${GALLERY[0].fig} – ${GALLERY[GALLERY.length - 1].fig} · Design & Prototype Media`} className="mt-10 p-5">
+    <Panel label={`Figs ${GALLERY[0].fig} – ${GALLERY[GALLERY.length - 1].fig} · Design & Prototype Media`} className="mt-10 p-5">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h3 className="text-base text-ink">Design & Prototype Gallery</h3>
